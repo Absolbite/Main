@@ -948,7 +948,7 @@ local veltrolib = {
 	Themes = Themes,
 	Info = {Version = "12.0.0"},
 	Save = {UISize = {550, 380}, TabSize = 135, TabHeight = 32, Theme = "Darker", Transparency = 0.03, MinimizeButtons = {}, MainImage = "", Scale = 465, LoadMethod = "Fast", SelectedImage = "", ImageVisibility = 1, ElementVisibility = 5},
-	LogoTransparency = 0.35,
+	LogoTransparency = 0.45,
 	Settings = {}, Connection = {}, Instances = {}, Elements = {}, Options = {}, Flags = {}, Tabs = {}, Icons = Icons
 }
 
@@ -963,6 +963,12 @@ local function NeedsRichText(t) return type(t) == "string" and t:find("<", 1, tr
 local function Bright(c, a)
 	a = a or 55
 	return C3(math.clamp(c.R * 255 + a, 0, 255), math.clamp(c.G * 255 + a, 0, 255), math.clamp(c.B * 255 + a, 0, 255))
+end
+
+local function RemoveIf(list, f)
+	for i = #list, 1, -1 do
+		if f(list[i]) then table.remove(list, i) end
+	end
 end
 
 local function SetProps(i, p) if p then for k, v in p do i[k] = v end end return i end
@@ -1102,9 +1108,11 @@ local Theme = Themes[veltrolib.Save.Theme]
 local CurrentTransparency = veltrolib.Save.Transparency or 0.03
 local _MainFrame, _MainGradient
 
-local OldGui = CoreGui:FindFirstChild("smooth library")
-if OldGui then OldGui:Destroy() end
-local ScreenGui = Create("ScreenGui", CoreGui, {Name = "smooth library", ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, {
+for _, n in {"Veltrolib", "smooth library"} do
+	local OldGui = CoreGui:FindFirstChild(n)
+	if OldGui then OldGui:Destroy() end
+end
+local ScreenGui = Create("ScreenGui", CoreGui, {Name = "Veltrolib", ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, {
 	Create("UIScale", {Scale = UIScale, Name = "Scale"})
 })
 
@@ -1370,13 +1378,33 @@ function veltrolib:SetLoadMethod(m)
 	SaveJson(veltrolib.Save)
 end
 
+local TabQueues, QueueWorker = {}, nil
+local function PumpQueues()
+	if QueueWorker then return end
+	QueueWorker = task.spawn(function()
+		task.wait()
+		while true do
+			local job
+			for _, q in TabQueues do
+				if q[1] then job = table.remove(q, 1) break end
+			end
+			if not job then break end
+			pcall(job)
+			task.wait()
+		end
+		QueueWorker = nil
+	end)
+end
+
 local function Defer(queue, build)
 	local real, pending = nil, {}
 	queue[#queue + 1] = function()
 		real = build()
-		for _, p in pending do real[p[1]](real, table.unpack(p, 2, p.n)) end
+		local list = pending
 		pending = nil
+		for _, p in list do pcall(real[p[1]], real, table.unpack(p, 2, p.n)) end
 	end
+	PumpQueues()
 	return setmetatable({}, {__index = function(_, k)
 		return function(_, ...)
 			if real then return real[k](real, ...) end
@@ -1389,24 +1417,6 @@ local function Defer(queue, build)
 	end})
 end
 
-local TabQueues, QueueWorker = {}, nil
-local function PumpQueues()
-	if QueueWorker then return end
-	QueueWorker = task.spawn(function()
-		task.wait()
-		while true do
-			local job
-			for _, q in TabQueues do
-				if q[1] then job = table.remove(q, 1) break end
-			end
-			if not job then break end
-			job()
-			task.wait()
-		end
-		QueueWorker = nil
-	end)
-end
-
 local DialogIcons = {
 	info = "rbxassetid://10723415903", warning = "rbxassetid://10709753149", error = "rbxassetid://10709752996",
 	success = "rbxassetid://10709790387", theme = "rbxassetid://10734950309", image = "rbxassetid://10723415040"
@@ -1414,7 +1424,7 @@ local DialogIcons = {
 local DialogSizes = {theme = {310, 220}, image = {290, 200}, default = {270, 160}}
 
 function veltrolib:MakeWindow(Configs)
-	local WTitle = Configs[1] or Configs.Name or Configs.Title or "smooth library"
+	local WTitle = Configs[1] or Configs.Name or Configs.Title or "Veltrolib"
 	local WMiniText = Configs[2] or Configs.SubTitle or "modified - ChDrago"
 	local SaveName = Configs[3] or Configs.SaveFolder or false
 
@@ -1574,6 +1584,7 @@ function veltrolib:MakeWindow(Configs)
 		local Conn = UIS.InputBegan:Connect(function(Input, GP)
 			if not GP and Input.KeyCode == Minimizer.KeyCode then Window:MinimizeBtn() end
 		end)
+		MainFrame.Destroying:Once(function() Conn:Disconnect() end)
 		function Minimizer:Destroy() Conn:Disconnect() end
 		return Minimizer
 	end
@@ -1591,6 +1602,13 @@ function veltrolib:MakeWindow(Configs)
 		if not Saves then Saves = {} veltrolib.Save.MinimizeButtons = Saves end
 		local Saved = Saves[Id] or {}
 		if Saved.posX and Saved.posY then Pos = UDim2.fromOffset(Saved.posX, Saved.posY) end
+		local Area = ScreenGui.AbsoluteSize
+		if Area.X <= 0 or Area.Y <= 0 then Area = ViewportSize end
+		local AreaX, AreaY = Area.X / UIScale, Area.Y / UIScale
+		Pos = UDim2.fromOffset(
+			math.clamp(Pos.X.Scale * AreaX + Pos.X.Offset, 0, math.max(AreaX - Sz, 0)),
+			math.clamp(Pos.Y.Scale * AreaY + Pos.Y.Offset, 0, math.max(AreaY - Sz, 0))
+		)
 
 		local Button = MakeDrag(Create("ImageButton", ScreenGui, {
 			Size = UDim2.fromOffset(Sz, Sz), Position = Pos, BackgroundColor3 = Theme["Color Hub 2"], BackgroundTransparency = Tr,
@@ -1920,9 +1938,8 @@ function veltrolib:MakeWindow(Configs)
 		return Tag
 	end
 
-	function Window:MakeTab(paste, Cfg)
+	local function BuildTab(paste, Cfg)
 		if type(paste) == "table" then Cfg = paste end
-		local IsFirst = not FirstTab
 		local TName = Cfg[1] or Cfg.Title or "Tab!"
 		local TIcon = veltrolib:GetIcon(tostring(Cfg[2] or Cfg.Icon or Cfg.Image or ""))
 		if TIcon == "" then TIcon = false end
@@ -1996,7 +2013,13 @@ function veltrolib:MakeWindow(Configs)
 			Funcs.ToggleVisible(TabSelect, b)
 			Funcs.ToggleParent(Container, b, Containers)
 		end
-		function Tab:Destroy() TabSelect:Destroy() Container:Destroy() end
+		function Tab:Destroy()
+			RemoveIf(veltrolib.Tabs, function(t) return t.Cont == Container end)
+			RemoveIf(ContainerList, function(c) return c == Container end)
+			RemoveIf(Window.Scrolls, function(c) return c == Container end)
+			TabSelect:Destroy()
+			Container:Destroy()
+		end
 
 		function Tab:AddLoadMethod(C)
 			C = C or {}
@@ -2101,10 +2124,14 @@ function veltrolib:MakeWindow(Configs)
 			if StartOpen then task.defer(SetOpen, true) end
 
 			local Section = {}
-			veltrolib.Options[#veltrolib.Options + 1] = {type = "Section", Name = SName, func = Section}
+			local Entry = {type = "Section", Name = SName, func = Section}
+			veltrolib.Options[#veltrolib.Options + 1] = Entry
 			function Section:Set(v) if v then HeaderLabel.Text = GetStr(v) end end
 			function Section:Visible(b) Funcs.ToggleVisible(Wrapper, b) end
-			function Section:Destroy() Wrapper:Destroy() end
+			function Section:Destroy()
+				RemoveIf(veltrolib.Options, function(o) return o == Entry end)
+				Wrapper:Destroy()
+			end
 			function Section:Toggle() SetOpen(not isOpen) end
 			function Section:Open(b) SetOpen(b == nil or b) end
 
@@ -2590,14 +2617,18 @@ function veltrolib:MakeWindow(Configs)
 				if mx >= dp.X and mx <= dp.X + ds.X and my >= dp.Y and my <= dp.Y + ds.Y then return end
 				Disable()
 			end)
-			MainFrame:GetPropertyChangedSignal("Visible"):Connect(Disable)
+			local Conns = {MainFrame:GetPropertyChangedSignal("Visible"):Connect(Disable)}
 			for _, sig in {"AbsolutePosition", "AbsoluteSize"} do
-				Containers:GetPropertyChangedSignal(sig):Connect(function() if NoClick.Visible and not WaitDrop then CalcPos() end end)
+				Conns[#Conns + 1] = Containers:GetPropertyChangedSignal(sig):Connect(function() if NoClick.Visible and not WaitDrop then CalcPos() end end)
 			end
 
 			local Dropdown = {}
 			function Dropdown:Visible(b) Funcs.ToggleVisible(Button, b) end
-			function Dropdown:Destroy() Button:Destroy() NoClick:Destroy() end
+			function Dropdown:Destroy()
+				for _, c in Conns do c:Disconnect() end
+				Button:Destroy()
+				NoClick:Destroy()
+			end
 			function Dropdown:Callback(f) Funcs.InsertCallback(Callback, f)(Multi and SelectedValues or Selected) end
 			function Dropdown:Add(...)
 				local New = {...}
@@ -2841,23 +2872,14 @@ function veltrolib:MakeWindow(Configs)
 			return D
 		end
 
-		if Smooth and not IsFirst then
-			local Q = {}
-			TabQueues[#TabQueues + 1] = Q
-			PumpQueues()
-			return setmetatable({Cont = Container}, {__index = function(_, k)
-				local v = Tab[k]
-				if type(k) == "string" and k:sub(1, 3) == "Add" then
-					return function(_, ...)
-						local a = table.pack(...)
-						PumpQueues()
-						return Defer(Q, function() return v(Tab, table.unpack(a, 1, a.n)) end)
-					end
-				end
-				return v
-			end})
-		end
 		return Tab
+	end
+
+	function Window:MakeTab(paste, Cfg)
+		if not (Smooth and FirstTab) then return BuildTab(paste, Cfg) end
+		local Q = {}
+		TabQueues[#TabQueues + 1] = Q
+		return Defer(Q, function() return BuildTab(paste, Cfg) end)
 	end
 
 	CloseButton.Activated:Connect(Window.CloseBtn)
