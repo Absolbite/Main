@@ -1259,10 +1259,29 @@ local function ButtonFrame(Parent, Title, Description, HolderSize)
 	return Frame, Label
 end
 
+function veltrolib:ApplyImage(obj, prop, source)
+	source = Trim(source)
+	if source == "" then return end
+	if not source:find("^https?://") then
+		obj[prop] = veltrolib:GetIcon(source)
+		return
+	end
+	local cached = ImageAssetCache[source]
+	if cached then
+		obj[prop] = cached
+		return
+	end
+	task.spawn(function()
+		local id = veltrolib.FetchHttpImage(source)
+		if id ~= source and obj.Parent then obj[prop] = id end
+	end)
+end
+
 function veltrolib:GetIcon(index)
 	if type(index) ~= "string" or #index == 0 then return index end
 	if index:find("^https?://") then return self.FetchHttpImage(index) end
 	if index:find("rbxasset", 1, true) then return index end
+	if index:match("^%d+$") then return "rbxassetid://" .. index end
 	index = index:lower():gsub("lucide", ""):gsub("-", "")
 	if Icons[index] then return Icons[index] end
 	for Name, Icon in Icons do
@@ -1596,7 +1615,7 @@ function veltrolib:MakeWindow(Configs)
 		local Pos = Cfg.Position or UDim2.fromScale(0.05, 0.5)
 		local Sz = Cfg.Size or 40
 		local Tr = Cfg.Transparency or 0
-		local Img = veltrolib:GetIcon(tostring(Cfg.Icon or Cfg.Image or "rbxassetid://10734895698"))
+		local Img = tostring(Cfg.Icon or Cfg.Image or "rbxassetid://10734895698")
 
 		local Saves = veltrolib.Save.MinimizeButtons
 		if not Saves then Saves = {} veltrolib.Save.MinimizeButtons = Saves end
@@ -1612,8 +1631,9 @@ function veltrolib:MakeWindow(Configs)
 
 		local Button = MakeDrag(Create("ImageButton", ScreenGui, {
 			Size = UDim2.fromOffset(Sz, Sz), Position = Pos, BackgroundColor3 = Theme["Color Hub 2"], BackgroundTransparency = Tr,
-			Image = Img, ScaleType = Enum.ScaleType.Stretch, AutoButtonColor = false, ZIndex = 10, Name = "MinimizeFloatBtn_" .. Id
+			Image = "", ScaleType = Enum.ScaleType.Stretch, AutoButtonColor = false, ZIndex = 10, Name = "MinimizeFloatBtn_" .. Id
 		}))
+		veltrolib:ApplyImage(Button, "Image", Img)
 		local CornerInst = Make("Corner", Button, Corner)
 		Make("Stroke", Button)
 		Button.MouseEnter:Connect(function() CreateTween({Button, "BackgroundTransparency", math.max(Tr - 0.15, 0), 0.18}) end)
@@ -1636,7 +1656,7 @@ function veltrolib:MakeWindow(Configs)
 
 		return {
 			Button = Button,
-			SetImage = function(_, img) img = tostring(img) Button.Image = img:match("^%d+$") and "rbxassetid://" .. img or img end,
+			SetImage = function(_, img) veltrolib:ApplyImage(Button, "Image", img) end,
 			SetSize = function(_, sz) sz = math.clamp(math.floor(sz + 0.5), 20, 120) Button.Size = UDim2.fromOffset(sz, sz) end,
 			SetTrans = function(_, tr) Button.BackgroundTransparency = math.clamp(tr, 0, 1) end,
 			SetCorner = function(_, u) CornerInst.CornerRadius = u end,
@@ -2830,15 +2850,15 @@ function veltrolib:MakeWindow(Configs)
 			local Logo = C[2] or C.Logo or ""
 			local Invite = C[3] or C.Invite or ""
 			local hasLogo = type(Logo) == "string" and Logo:gsub(" ", ""):len() > 0
-			if hasLogo then Logo = veltrolib:GetIcon(Logo) end
 
 			local Card = InsertTheme(Create("Frame", Container, {Size = UD2(1, 0, 0, 80), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = ElementT(), Name = "Option"}), "ElementBG")
 			Make("Corner", Card, UD(0, 3))
 			if hasLogo then
-				Create("ImageLabel", Card, {
-					Size = UD2(0, 34, 0, 34), Position = UD2(0, 8, 0, 8), BackgroundTransparency = 1, Image = Logo, ImageColor3 = Color3.new(1, 1, 1),
+				local LogoImg = Create("ImageLabel", Card, {
+					Size = UD2(0, 34, 0, 34), Position = UD2(0, 8, 0, 8), BackgroundTransparency = 1, Image = "", ImageColor3 = Color3.new(1, 1, 1),
 					ImageTransparency = veltrolib.LogoTransparency, ScaleType = Enum.ScaleType.Crop, Name = "Logo"
 				}, {Create("UICorner", {CornerRadius = UD(0, 5)})})
+				veltrolib:ApplyImage(LogoImg, "Image", Logo)
 			end
 			local x = hasLogo and 50 or 10
 			InsertTheme(Create("TextLabel", Card, {
