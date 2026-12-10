@@ -2433,7 +2433,11 @@ function veltrolib:MakeWindow(Configs)
 			local Multi = C.MultiSelect or false
 			local Callback = Funcs.GetCallback(C, 4)
 
-			local Z, DropWidth = 100, 152
+			local Z = 100
+			local Width = C.Width or 0.5
+			local function DropW()
+				return Width <= 1 and math.floor(Containers.AbsoluteSize.X / UIScale * Width) or Width
+			end
 			local OptTrans = 1
 			local Button = ButtonFrame(Container, C[1] or C.Name or C.Title or "Dropdown", C.Desc or C.Description or "", UD2(1, -180))
 
@@ -2477,10 +2481,11 @@ function veltrolib:MakeWindow(Configs)
 				BorderSizePixel = 0, CanvasSize = UDim2.new(), ScrollingDirection = "Y", AutomaticCanvasSize = "Y", Active = true, ZIndex = Z
 			}, {
 				Create("UIPadding", {PaddingLeft = UD(0, 4), PaddingRight = UD(0, 4), PaddingTop = UD(0, 4), PaddingBottom = UD(0, 4)}),
-				Create("UIListLayout", {Padding = UD(0, 4)})
+				Create("UIListLayout", {Padding = UD(0, 4), SortOrder = Enum.SortOrder.LayoutOrder})
 			}), "ScrollBar")
 
 			local Options, Order, SelectedValues, InitialSet = {}, {}, {}, {}
+			local Seq = 0
 			local Selected, CurrentOpt
 			local VisibleCount, Query, ScrollSize, WaitDrop = 0, "", 5, false
 
@@ -2522,7 +2527,7 @@ function veltrolib:MakeWindow(Configs)
 				NoClick.Visible = true
 				Arrow.Image = "rbxassetid://10709791523"
 				CreateTween({Arrow, "ImageColor3", Theme["Color Theme"], 0.2})
-				CreateTween({DropFrame, "Size", DrawerSize(DropWidth), 0.2, true})
+				CreateTween({DropFrame, "Size", DrawerSize(DropW()), 0.2, true})
 				WaitDrop = false
 			end
 
@@ -2596,7 +2601,8 @@ function veltrolib:MakeWindow(Configs)
 				Options[Name] = Opt
 				Order[#Order + 1] = Opt
 
-				local Btn = Make("Button", ScrollFrame, {Name = "Option", Size = UD2(1, 0, 0, 21), ZIndex = Z})
+				Seq += 1
+				local Btn = Make("Button", ScrollFrame, {Name = "Option", Size = UD2(1, 0, 0, 21), ZIndex = Z, LayoutOrder = Seq})
 				Make("Corner", Btn, UD(0, 4))
 				InsertTheme(Btn, "DropdownOpt")
 				local Ball
@@ -2721,8 +2727,24 @@ function veltrolib:MakeWindow(Configs)
 				UpdateLabel()
 				SetFlag(Flag, Multi and SelectedValues or tostring(Selected or ""))
 			end
+			local function SyncList(List)
+				local want, i = {}, 0
+				for k, v in List do want[tostring(type(k) == "string" and k or v)] = true end
+				local beforeSel, beforeCount = Selected, #SelectedValues
+				for _, Opt in table.clone(Order) do
+					if not want[Opt.Name] then RemoveOption(Opt) end
+				end
+				for k, v in List do AddOption(k, v) end
+				for k, v in List do
+					i += 1
+					local Opt = Options[tostring(type(k) == "string" and k or v)]
+					if Opt then Opt.nodes[1].LayoutOrder = i end
+				end
+				UpdateLabel()
+				if Selected ~= beforeSel or #SelectedValues ~= beforeCount then Fire() end
+			end
 			function Dropdown:Set(V, Clear)
-				local h = {table = function() AddNew(V, not Clear) end, ["function"] = function() Funcs.SetCallback(Callback, V) end}
+				local h = {table = function() if Clear then SyncList(V) else AddNew(V, true) end end, ["function"] = function() Funcs.SetCallback(Callback, V) end}
 				local f = h[type(V)]
 				if f then f() end
 			end
