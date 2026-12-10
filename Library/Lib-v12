@@ -2242,29 +2242,56 @@ function veltrolib:MakeWindow(Configs)
 			local Lines = {}
 			for idx, t in texts do Lines[idx] = NewLabel(t, 9.5, idx, "Line" .. idx) end
 
-			local function Resize(n)
+			local function Has(v)
+				v = tostring(v)
+				if NeedsRichText(v) then v = (v:gsub("<[^>]*>", "")) end
+				return v:find("%S") ~= nil
+			end
+			local function Resize()
+				local n = 0
+				for _, l in Lines do if l.Visible then n += 1 end end
 				local total = 14 + n * 16
 				Inner.Size = UD2(1, -20, 0, total)
 				Outer.Size = UD2(1, 0, 0, total + 14)
 			end
-			Resize(#Lines)
-
-			local function SetText(lbl, v) v = GetStr(v) lbl.RichText = NeedsRichText(v) lbl.Text = v end
-			function Paragraph:SetTitle(v) SetText(TitleL, v) end
-			function Paragraph:SetLine(idx, v) if Lines[idx] then SetText(Lines[idx], v) end end
+			local function SetText(lbl, v)
+				v = GetStr(v)
+				lbl.RichText, lbl.Text = NeedsRichText(v), v
+				if lbl ~= TitleL then lbl.Visible = Has(v) end
+			end
+			local function SetColor(lbl, c)
+				local ok = typeof(c) == "Color3"
+				Themed[lbl] = (not ok) and "Text" or nil
+				lbl.TextColor3 = ok and c or Theme["Color Text"]
+			end
+			for _, l in Lines do l.Visible = Has(l.Text) end
+			Resize()
+			SetColor(TitleL, C.TitleColor)
+			for idx, l in Lines do SetColor(l, C["Color" .. idx]) end
+			function Paragraph:SetTitle(v, c) SetText(TitleL, v) if c ~= nil then SetColor(TitleL, c) end end
+			function Paragraph:SetTitleColor(c) SetColor(TitleL, c) end
+			function Paragraph:SetLine(idx, v, c)
+				local l = Lines[idx]
+				if not l then return end
+				SetText(l, v)
+				if c ~= nil then SetColor(l, c) end
+				Resize()
+			end
+			function Paragraph:SetLineColor(idx, c) if Lines[idx] then SetColor(Lines[idx], c) end end
 			function Paragraph:Set(V1, V2)
-				local Cf = type(V1) == "table" and V1 or {Title = V1, Text1 = type(V2) == "string" and V2 ~= "" and V2 or nil}
+				local Cf = type(V1) == "table" and V1 or {Title = V1, Text1 = type(V2) == "string" and V2 or nil}
 				if Cf.Title or Cf[1] then self:SetTitle(Cf.Title or Cf[1]) end
+				if Cf.TitleColor then SetColor(TitleL, Cf.TitleColor) end
 				local n = 1
 				while Cf["Text" .. n] do
 					local lbl = Lines[n] or NewLabel("", 9.5, n, "Line" .. n)
 					Lines[n] = lbl
 					SetText(lbl, Cf["Text" .. n])
-					lbl.Visible = true
+					if Cf["Color" .. n] then SetColor(lbl, Cf["Color" .. n]) end
 					n += 1
 				end
 				for j = n, #Lines do Lines[j].Visible = false end
-				Resize(n - 1)
+				Resize()
 			end
 			function Paragraph:Visible(b) Funcs.ToggleVisible(Outer, b) end
 			function Paragraph:Destroy() Outer:Destroy() end
