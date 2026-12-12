@@ -952,9 +952,8 @@ local veltrolib = {
 	Settings = {}, Connection = {}, Instances = {}, Elements = {}, Options = {}, Flags = {}, Tabs = {}, Icons = Icons
 }
 
-local Cam = workspace.CurrentCamera or workspace:WaitForChild("Camera", 5)
-local ViewportSize = Cam and Cam.ViewportSize or Vector2.new(1280, 720)
-local BaseScale = ViewportSize.Y / veltrolib.Save.Scale
+local BaseScale = workspace.CurrentCamera.ViewportSize.Y / veltrolib.Save.Scale
+local ViewportSize = workspace.CurrentCamera.ViewportSize
 local UIScale = BaseScale
 local Settings, Flags, Themed = veltrolib.Settings, veltrolib.Flags, veltrolib.Instances
 
@@ -1137,8 +1136,6 @@ local _MainFrame, _MainGradient
 
 local function GuiRoots()
 	local roots = {CoreGui}
-	local ok, h = pcall(function() return gethui and gethui() end)
-	if ok and h then roots[#roots + 1] = h end
 	local pg = Player:FindFirstChild("PlayerGui")
 	if pg then roots[#roots + 1] = pg end
 	return roots
@@ -1299,6 +1296,27 @@ local function ButtonFrame(Parent, Title, Description, HolderSize)
 	Label:SetTitle(Title)
 	Label:SetDesc(Description)
 	return Frame, Label
+end
+
+local FlashT = 0.80
+local function AddFlash(Frame)
+	local F = Create("Frame", Frame, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Active = false, ZIndex = 2})
+	Make("Corner", F, UD(0, 3))
+	local Held, End
+	local function Release()
+		if End then End:Disconnect() End = nil end
+		Held = false
+		CreateTween({F, "BackgroundTransparency", 1, 0.2})
+	end
+	Frame.MouseButton1Down:Connect(function()
+		Held = true
+		F.BackgroundTransparency = FlashT
+		if End then End:Disconnect() end
+		End = UIS.InputEnded:Connect(function(I) if IsPress(I) then Release() end end)
+	end)
+	Frame.MouseLeave:Connect(function() if Held then Release() end end)
+	Frame.Activated:Connect(function() F.BackgroundTransparency = FlashT Release() end)
+	return function() F.BackgroundTransparency = FlashT CreateTween({F, "BackgroundTransparency", 1, 0.2}) end
 end
 
 function veltrolib:ApplyImage(obj, prop, source)
@@ -1573,6 +1591,20 @@ function veltrolib:MakeWindow(Configs)
 		Size = UD2(1, -MainScroll.Size.X.Offset, 1, -28), AnchorPoint = Vector2.one, Position = UD2(1, 0, 1, 0),
 		BackgroundTransparency = 1, ClipsDescendants = true, Name = "Containers"
 	})
+	local NoClick = Create("TextButton", DropdownHolder, {Name = "AntiClick", Size = UD2(1, 0, 1, 0), BackgroundTransparency = 1, Visible = false, Text = "", ZIndex = 100})
+	local OpenDrop
+	NoClick.MouseButton1Down:Connect(function()
+		local o = OpenDrop
+		if not o then return end
+		local dp, ds = o.Frame.AbsolutePosition, o.Frame.AbsoluteSize
+		local mx, my = PlayerMouse.X, PlayerMouse.Y
+		if mx >= dp.X and mx <= dp.X + ds.X and my >= dp.Y and my <= dp.Y + ds.Y then return end
+		o.Close()
+	end)
+	MainFrame:GetPropertyChangedSignal("Visible"):Connect(function() if OpenDrop then OpenDrop.Close() end end)
+	for _, sig in {"AbsolutePosition", "AbsoluteSize"} do
+		Containers:GetPropertyChangedSignal(sig):Connect(function() if OpenDrop then OpenDrop.Calc() end end)
+	end
 
 	local PAGE_TITLE_RESERVED = 28
 	local PageTitleLabel = InsertTheme(Create("TextLabel", Containers, {
@@ -2244,6 +2276,7 @@ function veltrolib:MakeWindow(Configs)
 				Size = UD2(1, 0, 0, 25), Text = "", AutoButtonColor = false, BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = ElementT(), Name = "Option"
 			}), "ElementBG")
 			Make("Corner", Outer, UD(0, 3))
+			AddFlash(Outer)
 			local Inner = Create("Frame", Outer, {Size = UD2(1, -20, 0, 0), Position = UD2(0, 10, 0, 7), BackgroundTransparency = 1, Name = "InnerLayout"})
 			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 2)})
 
@@ -2323,25 +2356,8 @@ function veltrolib:MakeWindow(Configs)
 			Create("ImageLabel", FButton, {
 				Size = UD2(0, 14, 0, 14), Position = UD2(1, -10, 0.5), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Image = "rbxassetid://10734898194", ZIndex = 3
 			})
-			local Flash = Create("Frame", FButton, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Active = false, ZIndex = 2})
-			Make("Corner", Flash, UD(0, 3))
-
-			local IsHeld, EndConn
-			local function Release()
-				if EndConn then EndConn:Disconnect() EndConn = nil end
-				IsHeld = false
-				CreateTween({Flash, "BackgroundTransparency", 1, 0.2})
-			end
-			FButton.MouseButton1Down:Connect(function()
-				IsHeld = true
-				Flash.BackgroundTransparency = 0.78
-				if EndConn then EndConn:Disconnect() end
-				EndConn = UIS.InputEnded:Connect(function(I) if IsPress(I) then Release() end end)
-			end)
-			FButton.MouseLeave:Connect(function() if IsHeld then Release() end end)
+			AddFlash(FButton)
 			FButton.Activated:Connect(function()
-				Flash.BackgroundTransparency = 0.78
-				Release()
 				if BFlag then
 					Pressed = not Pressed
 					SetFlag(BFlag, Pressed)
@@ -2383,6 +2399,7 @@ function veltrolib:MakeWindow(Configs)
 				Size = UD2(0, 12, 0, 12), Position = UD2(0, 0, 0.5), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme["Color Theme"]
 			}), "Theme")
 			Make("Corner", Knob, UD(0.5, 0))
+			AddFlash(Button)
 
 			local Busy
 			local function SetToggle(Val)
@@ -2482,6 +2499,7 @@ function veltrolib:MakeWindow(Configs)
 			end
 			local OptTrans = 1
 			local Button = ButtonFrame(Container, C[1] or C.Name or C.Title or "Dropdown", C.Desc or C.Description or "", UD2(1, -180))
+			AddFlash(Button)
 
 			local SelFrame = InsertTheme(Create("Frame", Button, {
 				Size = UD2(0, 150, 0, 18), Position = UD2(1, -10, 0.5), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = 0.85
@@ -2494,10 +2512,9 @@ function veltrolib:MakeWindow(Configs)
 			local Arrow = Create("ImageLabel", SelFrame, {
 				Size = UD2(0, 14, 0, 14), Position = UD2(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Image = "rbxassetid://10709790948", BackgroundTransparency = 1
 			})
-			local NoClick = Create("TextButton", DropdownHolder, {Name = "AntiClick", Size = UD2(1, 0, 1, 0), BackgroundTransparency = 1, Visible = false, Text = "", ZIndex = Z})
 			local DropFrame = InsertTheme(Create("Frame", NoClick, {
 				Size = UD2(0, 0, 0, 0), BackgroundTransparency = CurrentTransparency, BackgroundColor3 = Theme["Color Hub 2"], AnchorPoint = Vector2.new(0, 0),
-				Name = "DropdownFrame", ClipsDescendants = true, Active = true, ZIndex = Z
+				Name = "DropdownFrame", Visible = false, ClipsDescendants = true, Active = true, ZIndex = Z
 			}), "Main")
 			Make("Corner", DropFrame, UD(0, 7))
 			Make("Gradient", DropFrame, {Rotation = 45})
@@ -2549,23 +2566,28 @@ function veltrolib:MakeWindow(Configs)
 				DropFrame.Position = UDim2.fromOffset((cp.X + cs.X) / UIScale, cp.Y / UIScale)
 				DropFrame.Size = DrawerSize(DropFrame.AbsoluteSize.X / UIScale)
 			end
+			local Me, Closing = {Frame = DropFrame}, false
 			local function Disable()
-				if not NoClick.Visible then return end
-				WaitDrop = true
+				if OpenDrop ~= Me or Closing then return end
+				Closing = true
 				CreateTween({Arrow, "ImageColor3", Color3.new(1, 1, 1), 0.2})
 				CreateTween({DropFrame, "Size", DrawerSize(0), 0.2, true})
 				Arrow.Image = "rbxassetid://10709790948"
-				NoClick.Visible = false
+				DropFrame.Visible = false
+				if OpenDrop == Me then OpenDrop, NoClick.Visible = nil, false end
 				if SearchBox.Text ~= "" then SearchBox.Text = "" end
-				WaitDrop = false
+				Closing = false
 			end
+			Me.Close, Me.Calc = Disable, function() if not WaitDrop then CalcPos() end end
 			local function Toggle()
 				if WaitDrop then return end
-				if NoClick.Visible then return Disable() end
+				if OpenDrop == Me then return Disable() end
+				if OpenDrop then OpenDrop.Close() end
+				if OpenDrop then return end
 				WaitDrop = true
 				DropFrame.Size = DrawerSize(0)
 				CalcPos()
-				NoClick.Visible = true
+				DropFrame.Visible, NoClick.Visible, OpenDrop = true, true, Me
 				Arrow.Image = "rbxassetid://10709791523"
 				CreateTween({Arrow, "ImageColor3", Theme["Color Theme"], 0.2})
 				CreateTween({DropFrame, "Size", DrawerSize(DropW()), 0.2, true})
@@ -2789,29 +2811,19 @@ function veltrolib:MakeWindow(Configs)
 				VisibleCount = n
 			end)
 			Button.Activated:Connect(Toggle)
-			NoClick.MouseButton1Down:Connect(function()
-				local dp, ds = DropFrame.AbsolutePosition, DropFrame.AbsoluteSize
-				local mx, my = PlayerMouse.X, PlayerMouse.Y
-				if mx >= dp.X and mx <= dp.X + ds.X and my >= dp.Y and my <= dp.Y + ds.Y then return end
-				Disable()
+			Button.Destroying:Once(function()
+				Dead = true
+				DDActive[Flush] = nil
+				table.clear(Queue)
+				if OpenDrop == Me then OpenDrop, NoClick.Visible = nil, false end
+				DropFrame:Destroy()
 			end)
-			local Conns = {MainFrame:GetPropertyChangedSignal("Visible"):Connect(Disable)}
-			for _, sig in {"AbsolutePosition", "AbsoluteSize"} do
-				Conns[#Conns + 1] = Containers:GetPropertyChangedSignal(sig):Connect(function() if NoClick.Visible and not WaitDrop then CalcPos() end end)
-			end
 
 			local Dropdown = {}
 			local function ByValue(o) for _, X in Order do if X.Value == o then return X end end end
 			local function Find(o, Idx) return (Idx and type(o) == "number" and Order[o]) or Options[tostring(o)] or ByValue(o) end
 			function Dropdown:Visible(b) Funcs.ToggleVisible(Button, b) end
-			function Dropdown:Destroy()
-				Dead = true
-				DDActive[Flush] = nil
-				table.clear(Queue)
-				for _, c in Conns do c:Disconnect() end
-				Button:Destroy()
-				NoClick:Destroy()
-			end
+			function Dropdown:Destroy() Button:Destroy() end
 			function Dropdown:Callback(f) Funcs.InsertCallback(Callback, f)(Multi and SelectedValues or Selected) end
 			function Dropdown:Add(...)
 				local New = {...}
@@ -2994,6 +3006,8 @@ function veltrolib:MakeWindow(Configs)
 			}), "Text")
 
 			local TextBox = {OnChanging = false}
+			local Pulse = AddFlash(Button)
+			Input.Focused:Connect(Pulse)
 			Input.FocusLost:Connect(function()
 				local t = Input.Text
 				if t:gsub(" ", ""):len() == 0 then return end
