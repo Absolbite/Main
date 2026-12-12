@@ -1298,7 +1298,7 @@ local function ButtonFrame(Parent, Title, Description, HolderSize)
 	return Frame, Label
 end
 
-local FlashT = 0.80
+local FlashT = 0.85
 local function AddFlash(Frame)
 	local F = Create("Frame", Frame, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Active = false, ZIndex = 2})
 	Make("Corner", F, UD(0, 3))
