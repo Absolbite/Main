@@ -1339,7 +1339,7 @@ local DDActive = {}
 local DDPump = RunService.Heartbeat:Connect(function()
 	if next(DDActive) then for f in table.clone(DDActive) do f() end end
 end)
-ScreenGui.Destroying:Once(function() DDPump:Disconnect() end)
+pcall(function() ScreenGui.Destroying:Once(function() DDPump:Disconnect() end) end)
 function veltrolib:SetTransparency(v)
 	v = math.clamp(tonumber(v) or 0, 0, 0.95)
 	CurrentTransparency = v
@@ -2713,14 +2713,15 @@ function veltrolib:MakeWindow(Configs)
 					if not Started then
 						Started, Before = true, Snap()
 						if Mode ~= "add" then
-							local Keep, Sel, Names, Want = Mode == "replace", Selected, table.clone(SelectedValues), {}
+							local All, Want = Mode == "replace", {}
 							for _, e in E do Want[e.Key] = true end
 							for _, Opt in table.clone(Order) do
-								if Keep or not Want[Opt.Key] then RemoveOption(Opt) end
+								if All or not Want[Opt.Key] then RemoveOption(Opt) end
 							end
-							if Keep then
-								Selected = Sel
-								for _, n in Names do InitialSet[n] = true end
+							if All then
+								Selected, CurrentOpt = nil, nil
+								table.clear(SelectedValues)
+								table.clear(InitialSet)
 							end
 							for _, e in E do
 								local Opt = Options[e.Key]
@@ -2802,15 +2803,11 @@ function veltrolib:MakeWindow(Configs)
 				NoClick:Destroy()
 			end
 			function Dropdown:Callback(f) Funcs.InsertCallback(Callback, f)(Multi and SelectedValues or Selected) end
-			function Dropdown:Get() return Multi and table.clone(SelectedValues) or Selected end
 			function Dropdown:Add(...)
-				local New, Silent = {...}, nil
-				if type(New[1]) == "table" then New, Silent = New[1], New[2] end
-				Push(ListJob(New, "add", Silent))
+				local New = {...}
+				if type(New[1]) == "table" then New = New[1] end
+				Push(ListJob(New, "add"))
 			end
-			function Dropdown:Refresh(List, Silent) Push(ListJob(List or {}, "sync", Silent)) end
-			function Dropdown:Replace(List, Silent) Push(ListJob(List or {}, "replace", Silent)) end
-			function Dropdown:Clear(Silent) Push(ListJob({}, "replace", Silent)) end
 			function Dropdown:Remove(o)
 				Push(function()
 					local Opt = Find(o, true)
