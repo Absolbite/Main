@@ -1300,7 +1300,7 @@ end
 
 local FlashT = 0.85
 local function AddFlash(Frame)
-	local F = Create("Frame", Frame, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Active = false, ZIndex = 2})
+	local F = InsertTheme(Create("Frame", Frame, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = 1, Active = false, ZIndex = 2}), "Theme")
 	Make("Corner", F, UD(0, 3))
 	local Held, End
 	local function Release()
@@ -2543,7 +2543,7 @@ function veltrolib:MakeWindow(Configs)
 				Create("UIListLayout", {Padding = UD(0, 4), SortOrder = Enum.SortOrder.LayoutOrder})
 			}), "ScrollBar")
 
-			local Options, Order, SelectedValues, InitialSet = {}, {}, {}, {}
+			local Options, Order, SelectedValues = {}, {}, {}
 			local Seq = 0
 			local Selected, CurrentOpt
 			local VisibleCount, Query, ScrollSize, WaitDrop = 0, "", 5, false
@@ -2552,7 +2552,7 @@ function veltrolib:MakeWindow(Configs)
 			local Defaults = type(OpDefault) ~= "table" and {OpDefault} or OpDefault
 			if Multi then
 				local src = savedFlag or Defaults
-				if type(src) == "table" then for _, v in src do if type(v) == "string" then InitialSet[v] = true end end end
+				if type(src) == "table" then for _, v in src do if type(v) == "string" and not table.find(SelectedValues, v) then SelectedValues[#SelectedValues + 1] = v end end end
 			else
 				Selected = type(savedFlag) == "string" and savedFlag or Defaults[1]
 			end
@@ -2695,8 +2695,7 @@ function veltrolib:MakeWindow(Configs)
 
 				local On
 				if Multi then
-					On = InitialSet[E.Name] == true
-					if On then InitialSet[E.Name] = nil SelectedValues[#SelectedValues + 1] = E.Name end
+					On = table.find(SelectedValues, E.Name) ~= nil
 				else
 					On = CurrentOpt == nil and Selected ~= nil and E.Value == Selected
 					if On then CurrentOpt = Opt end
@@ -2704,14 +2703,14 @@ function veltrolib:MakeWindow(Configs)
 				SetState(Opt, On, true)
 				Btn.Activated:Connect(function() SelectOpt(Opt) end)
 			end
-			local function RemoveOption(Opt)
+			local function RemoveOption(Opt, Keep)
 				if not Opt then return end
 				Options[Opt.Key] = nil
 				local i = table.find(Order, Opt)
 				if i then table.remove(Order, i) end
 				if Opt.visible then VisibleCount -= 1 end
-				if Multi and Opt.on then RemoveValue(Opt.Name) end
-				if not Multi and CurrentOpt == Opt then CurrentOpt, Selected = nil, nil end
+				if not Keep and Multi and Opt.on then RemoveValue(Opt.Name) end
+				if CurrentOpt == Opt then CurrentOpt = nil if not Keep then Selected = nil end end
 				Opt.nodes[1]:Destroy()
 			end
 			local function Norm(List)
@@ -2748,12 +2747,11 @@ function veltrolib:MakeWindow(Configs)
 							local All, Want = Mode == "replace", {}
 							for _, e in E do Want[e.Key] = true end
 							for _, Opt in table.clone(Order) do
-								if All or not Want[Opt.Key] then RemoveOption(Opt) end
+								if All or not Want[Opt.Key] then RemoveOption(Opt, not All) end
 							end
 							if All then
 								Selected, CurrentOpt = nil, nil
 								table.clear(SelectedValues)
-								table.clear(InitialSet)
 							end
 							for _, e in E do
 								local Opt = Options[e.Key]
@@ -2769,8 +2767,6 @@ function veltrolib:MakeWindow(Configs)
 					if Mode ~= "add" then
 						table.sort(Order, function(a, b) return a.pos < b.pos end)
 						Seq = #E
-						table.clear(InitialSet)
-						if not Multi and Selected ~= nil and not CurrentOpt then Selected = nil end
 					end
 					UpdateLabel()
 					if not Silent and Snap() ~= Before then Fire() end
