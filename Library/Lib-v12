@@ -1335,6 +1335,11 @@ function veltrolib:SetTheme(NewTheme)
 end
 
 local Drawers = setmetatable({}, {__mode = "k"})
+local DDActive = {}
+local DDPump = RunService.Heartbeat:Connect(function()
+	if next(DDActive) then for f in table.clone(DDActive) do f() end end
+end)
+ScreenGui.Destroying:Once(function() DDPump:Disconnect() end)
 function veltrolib:SetTransparency(v)
 	v = math.clamp(tonumber(v) or 0, 0, 0.95)
 	CurrentTransparency = v
@@ -2525,7 +2530,6 @@ function veltrolib:MakeWindow(Configs)
 				Selected = type(savedFlag) == "string" and savedFlag or Defaults[1]
 			end
 
-			local function Resize() end
 			local function DrawerSize(w)
 				return UDim2.fromOffset(w, Containers.AbsoluteSize.Y / UIScale)
 			end
@@ -2621,69 +2625,145 @@ function veltrolib:MakeWindow(Configs)
 				Fire()
 			end
 
-			local function AddOption(index, Value)
-				local Name = tostring(type(index) == "string" and index or Value)
-				if Options[Name] then return end
-				local Opt = {index = index, Value = Value, Name = Name, lower = Name:lower()}
-				Options[Name] = Opt
+			local Queue, Built, Dead, Busy, Chunk = {}, 0, false, false, 24
+			local function Snap() return Multi and table.concat(SelectedValues, "\0") or Selected end
+			local function Build(Name, Pos)
+				local Btn = Make("Button", ScrollFrame, {Name = "Option", Size = UD2(1, 0, 0, 21), ZIndex = Z, LayoutOrder = Pos})
+				local ok, Label, Ball = pcall(function()
+					Make("Corner", Btn, UD(0, 4))
+					InsertTheme(Btn, "DropdownOpt")
+					local Ball
+					if Multi then
+						Ball = InsertTheme(Create("Frame", Btn, {
+							Position = UD2(0, 8, 0.5), Size = UD2(0, 4, 0, 4), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = 0.8, ZIndex = Z
+						}), "Theme")
+						Make("Corner", Ball, UD(0.5, 0))
+					end
+					return InsertTheme(Create("TextLabel", Btn, {
+						Size = UD2(1, Multi and -27 or -16, 1, 0), Position = UD2(0, Multi and 19 or 8), Text = Name, TextColor3 = Theme["Color Text"], Font = Font.GothamBold,
+						TextXAlignment = "Left", BackgroundTransparency = 1, TextTransparency = 0.4, ZIndex = Z
+					}), "Text"), Ball
+				end)
+				if ok then return Btn, Label, Ball end
+				Btn:Destroy()
+			end
+			local function AddOption(E)
+				if Options[E.Key] then return end
+				local Pos = E.Pos or Seq + 1
+				local ok, Btn, Label, Ball = pcall(Build, E.Name, Pos)
+				if not (ok and Btn) then return end
+				Built += 1
+				Seq = math.max(Seq, Pos)
+				local Opt = {Key = E.Key, Value = E.Value, Name = E.Name, lower = E.Name:lower(), pos = Pos, nodes = {Btn, Label, Ball}}
+				Options[E.Key] = Opt
 				Order[#Order + 1] = Opt
-
-				Seq += 1
-				local Btn = Make("Button", ScrollFrame, {Name = "Option", Size = UD2(1, 0, 0, 21), ZIndex = Z, LayoutOrder = Seq})
-				Make("Corner", Btn, UD(0, 4))
-				InsertTheme(Btn, "DropdownOpt")
-				local Ball
-				if Multi then
-					Ball = InsertTheme(Create("Frame", Btn, {
-						Position = UD2(0, 8, 0.5), Size = UD2(0, 4, 0, 4), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = 0.8, ZIndex = Z
-					}), "Theme")
-					Make("Corner", Ball, UD(0.5, 0))
-				end
-				local OptLabel = InsertTheme(Create("TextLabel", Btn, {
-					Size = UD2(1, Multi and -27 or -16, 1, 0), Position = UD2(0, Multi and 19 or 8), Text = Name, TextColor3 = Theme["Color Text"], Font = Font.GothamBold,
-					TextXAlignment = "Left", BackgroundTransparency = 1, TextTransparency = 0.4, ZIndex = Z
-				}), "Text")
-				Opt.nodes = {Btn, OptLabel, Ball}
 				Opt.visible = Query == "" or Opt.lower:find(Query, 1, true) ~= nil
 				Btn.Visible = Opt.visible
 				if Opt.visible then VisibleCount += 1 end
 
 				local On
 				if Multi then
-					On = InitialSet[Name] == true
-					if On then SelectedValues[#SelectedValues + 1] = Name end
+					On = InitialSet[E.Name] == true
+					if On then InitialSet[E.Name] = nil SelectedValues[#SelectedValues + 1] = E.Name end
 				else
-					On = CurrentOpt == nil and Selected ~= nil and Value == Selected
+					On = CurrentOpt == nil and Selected ~= nil and E.Value == Selected
 					if On then CurrentOpt = Opt end
 				end
 				SetState(Opt, On, true)
 				Btn.Activated:Connect(function() SelectOpt(Opt) end)
-				Resize()
 			end
 			local function RemoveOption(Opt)
 				if not Opt then return end
-				Options[Opt.Name] = nil
+				Options[Opt.Key] = nil
 				local i = table.find(Order, Opt)
 				if i then table.remove(Order, i) end
 				if Opt.visible then VisibleCount -= 1 end
 				if Multi and Opt.on then RemoveValue(Opt.Name) end
 				if not Multi and CurrentOpt == Opt then CurrentOpt, Selected = nil, nil end
 				Opt.nodes[1]:Destroy()
-				UpdateLabel()
-				Resize()
 			end
-			local function AddNew(List, Clear)
-				if Clear then
-					for _, Opt in Order do Opt.nodes[1]:Destroy() end
-					table.clear(Options) table.clear(Order) table.clear(SelectedValues) table.clear(InitialSet)
-					VisibleCount, Selected, CurrentOpt = 0, nil, nil
+			local function Norm(List)
+				local E, Seen = {}, {}
+				local function Put(Name, Value)
+					if Name == nil then return end
+					Name = tostring(Name)
+					local S = Seen[Name]
+					if not S then S = {n = 0, v = {}} Seen[Name] = S end
+					for _, v in S.v do if v == Value then return end end
+					S.n += 1
+					S.v[S.n] = Value
+					E[#E + 1] = {Name = Name, Value = Value, Key = S.n == 1 and Name or Name .. "\0" .. S.n, Pos = #E + 1}
 				end
-				for i, v in List do AddOption(i, v) end
-				UpdateLabel()
-				Fire()
+				for k, v in List do
+					if type(v) == "table" and type(k) ~= "string" then
+						local L, V = v.Label or v.Name or v[1], v.Value
+						if V == nil then V = v[2] end
+						if V == nil then V = L end
+						Put(L, V)
+					else
+						Put(type(k) == "string" and k or v, v)
+					end
+				end
+				return E
+			end
+			local function ListJob(List, Mode, Silent)
+				local E, i, Before, Started = Norm(List), 1, nil, false
+				if Mode == "add" then for _, e in E do e.Pos = nil end end
+				return function()
+					if not Started then
+						Started, Before = true, Snap()
+						if Mode ~= "add" then
+							local Keep, Sel, Names, Want = Mode == "replace", Selected, table.clone(SelectedValues), {}
+							for _, e in E do Want[e.Key] = true end
+							for _, Opt in table.clone(Order) do
+								if Keep or not Want[Opt.Key] then RemoveOption(Opt) end
+							end
+							if Keep then
+								Selected = Sel
+								for _, n in Names do InitialSet[n] = true end
+							end
+							for _, e in E do
+								local Opt = Options[e.Key]
+								if Opt then Opt.pos, Opt.nodes[1].LayoutOrder = e.Pos, e.Pos end
+							end
+						end
+					end
+					while E[i] do
+						if Built >= Chunk then return false end
+						AddOption(E[i])
+						i += 1
+					end
+					if Mode ~= "add" then
+						table.sort(Order, function(a, b) return a.pos < b.pos end)
+						Seq = #E
+						table.clear(InitialSet)
+						if not Multi and Selected ~= nil and not CurrentOpt then Selected = nil end
+					end
+					UpdateLabel()
+					if not Silent and Snap() ~= Before then Fire() end
+				end
+			end
+			local function Flush()
+				if Busy then return end
+				Busy, Built = true, 0
+				while Queue[1] do
+					local ok, more = pcall(Queue[1])
+					if ok and more == false then break end
+					table.remove(Queue, 1)
+				end
+				Busy = false
+				if not Queue[1] then DDActive[Flush] = nil end
+			end
+			local function Push(job)
+				if Dead then return end
+				Queue[#Queue + 1] = job
+				DDActive[Flush] = true
 			end
 
-			for i, v in DOptions do AddOption(i, v) end
+			do
+				local Init = Norm(DOptions)
+				for _, e in Init do e.Pos = nil AddOption(e) end
+			end
 			UpdateLabel()
 			Fire()
 
@@ -2696,7 +2776,6 @@ function veltrolib:MakeWindow(Configs)
 					if m then n += 1 end
 				end
 				VisibleCount = n
-				Resize()
 			end)
 			Button.Activated:Connect(Toggle)
 			NoClick.MouseButton1Down:Connect(function()
@@ -2711,67 +2790,74 @@ function veltrolib:MakeWindow(Configs)
 			end
 
 			local Dropdown = {}
+			local function ByValue(o) for _, X in Order do if X.Value == o then return X end end end
+			local function Find(o, Idx) return (Idx and type(o) == "number" and Order[o]) or Options[tostring(o)] or ByValue(o) end
 			function Dropdown:Visible(b) Funcs.ToggleVisible(Button, b) end
 			function Dropdown:Destroy()
+				Dead = true
+				DDActive[Flush] = nil
+				table.clear(Queue)
 				for _, c in Conns do c:Disconnect() end
 				Button:Destroy()
 				NoClick:Destroy()
 			end
 			function Dropdown:Callback(f) Funcs.InsertCallback(Callback, f)(Multi and SelectedValues or Selected) end
+			function Dropdown:Get() return Multi and table.clone(SelectedValues) or Selected end
 			function Dropdown:Add(...)
-				local New = {...}
-				if type(New[1]) == "table" then New = New[1] end
-				for _, n in New do AddOption(n, n) end
+				local New, Silent = {...}, nil
+				if type(New[1]) == "table" then New, Silent = New[1], New[2] end
+				Push(ListJob(New, "add", Silent))
 			end
-			function Dropdown:Remove(o) RemoveOption(type(o) == "number" and Order[o] or Options[tostring(o)]) end
+			function Dropdown:Refresh(List, Silent) Push(ListJob(List or {}, "sync", Silent)) end
+			function Dropdown:Replace(List, Silent) Push(ListJob(List or {}, "replace", Silent)) end
+			function Dropdown:Clear(Silent) Push(ListJob({}, "replace", Silent)) end
+			function Dropdown:Remove(o)
+				Push(function()
+					local Opt = Find(o, true)
+					if not Opt then return end
+					local Before = Snap()
+					RemoveOption(Opt)
+					UpdateLabel()
+					if Snap() ~= Before then Fire() end
+				end)
+			end
 			function Dropdown:Select(o)
-				local Mode = {
-					multiList = function()
-						local Want = {}
-						table.clear(SelectedValues)
-						for _, v in o do
-							local n = tostring(v)
-							if Options[n] and not Want[n] then Want[n] = true SelectedValues[#SelectedValues + 1] = n end
+				Push(function()
+					local Mode = {
+						multiList = function()
+							local Want = {}
+							table.clear(SelectedValues)
+							for _, v in o do
+								local Opt = Find(v)
+								if Opt and not Want[Opt.Name] then Want[Opt.Name] = true SelectedValues[#SelectedValues + 1] = Opt.Name end
+							end
+							for _, Opt in Order do SetState(Opt, Want[Opt.Name] == true) end
+						end,
+						multiOne = function()
+							local Opt = Find(o)
+							if not Opt then return end
+							local On = not Opt.on
+							if On then SelectedValues[#SelectedValues + 1] = Opt.Name else RemoveValue(Opt.Name) end
+							SetState(Opt, On)
+						end,
+						single = function()
+							local Opt = Find(o, true)
+							if not Opt then return end
+							if CurrentOpt and CurrentOpt ~= Opt then SetState(CurrentOpt, false) end
+							CurrentOpt, Selected = Opt, Opt.Value
+							SetState(Opt, true)
 						end
-						for _, Opt in Order do SetState(Opt, Want[Opt.Name] == true) end
-					end,
-					multiOne = function()
-						local Opt = Options[tostring(o)]
-						if not Opt then return end
-						local On = not Opt.on
-						if On then SelectedValues[#SelectedValues + 1] = Opt.Name else RemoveValue(Opt.Name) end
-						SetState(Opt, On)
-					end,
-					single = function()
-						local Opt = type(o) == "number" and Order[o] or Options[tostring(o)]
-						if not Opt then return end
-						if CurrentOpt and CurrentOpt ~= Opt then SetState(CurrentOpt, false) end
-						CurrentOpt, Selected = Opt, Opt.Value
-						SetState(Opt, true)
-					end
+					}
+					Mode[Multi and (type(o) == "table" and "multiList" or "multiOne") or "single"]()
+					UpdateLabel()
+					SetFlag(Flag, Multi and SelectedValues or tostring(Selected or ""))
+				end)
+			end
+			function Dropdown:Set(V, Clear, Silent)
+				local h = {
+					table = function() Push(ListJob(V, Clear and "sync" or "replace", Silent)) end,
+					["function"] = function() Funcs.SetCallback(Callback, V) end
 				}
-				Mode[Multi and (type(o) == "table" and "multiList" or "multiOne") or "single"]()
-				UpdateLabel()
-				SetFlag(Flag, Multi and SelectedValues or tostring(Selected or ""))
-			end
-			local function SyncList(List)
-				local want, i = {}, 0
-				for k, v in List do want[tostring(type(k) == "string" and k or v)] = true end
-				local beforeSel, beforeCount = Selected, #SelectedValues
-				for _, Opt in table.clone(Order) do
-					if not want[Opt.Name] then RemoveOption(Opt) end
-				end
-				for k, v in List do AddOption(k, v) end
-				for k, v in List do
-					i += 1
-					local Opt = Options[tostring(type(k) == "string" and k or v)]
-					if Opt then Opt.nodes[1].LayoutOrder = i end
-				end
-				UpdateLabel()
-				if Selected ~= beforeSel or #SelectedValues ~= beforeCount then Fire() end
-			end
-			function Dropdown:Set(V, Clear)
-				local h = {table = function() if Clear then SyncList(V) else AddNew(V, true) end end, ["function"] = function() Funcs.SetCallback(Callback, V) end}
 				local f = h[type(V)]
 				if f then f() end
 			end
