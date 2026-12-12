@@ -952,8 +952,9 @@ local veltrolib = {
 	Settings = {}, Connection = {}, Instances = {}, Elements = {}, Options = {}, Flags = {}, Tabs = {}, Icons = Icons
 }
 
-local BaseScale = workspace.CurrentCamera.ViewportSize.Y / veltrolib.Save.Scale
-local ViewportSize = workspace.CurrentCamera.ViewportSize
+local Cam = workspace.CurrentCamera or workspace:WaitForChild("Camera", 5)
+local ViewportSize = Cam and Cam.ViewportSize or Vector2.new(1280, 720)
+local BaseScale = ViewportSize.Y / veltrolib.Save.Scale
 local UIScale = BaseScale
 local Settings, Flags, Themed = veltrolib.Settings, veltrolib.Flags, veltrolib.Instances
 
@@ -994,14 +995,23 @@ local SaveFolder = SaveRoot .. "/Ui-Settings"
 local SaveFile = SaveFolder .. "/Veltro-Lib-Ui.json"
 local ImgCache = SaveFolder .. "/images"
 local CacheDir = SaveFolder .. "/cache"
-local function Fn(f) return type(f) == "function" and f or nil end
+local function G(n, sub)
+	local ok, v = pcall(function()
+		local e = getgenv and getgenv() or getfenv()
+		local r = e[n]
+		if sub then r = r[sub] end
+		return r
+	end)
+	return ok and type(v) == "function" and v or nil
+end
+local function Safe(f) return f and function(...) local ok, r = pcall(f, ...) return ok and r end end
 local FS = {
-	isfile = Fn(isfile), isfolder = Fn(isfolder), makefolder = Fn(makefolder),
-	writefile = Fn(writefile), readfile = Fn(readfile), listfiles = Fn(listfiles)
+	isfile = Safe(G"isfile"), isfolder = Safe(G"isfolder"), makefolder = G"makefolder",
+	writefile = G"writefile", readfile = G"readfile", listfiles = G"listfiles"
 }
-local GetAsset = Fn(getcustomasset) or Fn(getsynasset)
-local SetClip = Fn(setclipboard) or Fn(toclipboard)
-local Req = Fn(request) or Fn(http_request) or (syn and Fn(syn.request)) or (http and Fn(http.request))
+local GetAsset = G"getcustomasset" or G"getsynasset"
+local SetClip = G"setclipboard" or G"toclipboard"
+local Req = G"request" or G"http_request" or G("syn", "request") or G("http", "request")
 local CanFS = FS.isfile and FS.isfolder and FS.makefolder and FS.writefile and FS.readfile and true or false
 
 local function HttpFetch(url)
