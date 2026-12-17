@@ -1650,8 +1650,11 @@ function veltrolib:MakeWindow(Configs)
 		return x >= p.X and x <= p.X + z.X and y >= p.Y and y <= p.Y + z.Y
 	end
 	local function ScrollZone(force)
-		if ScrollLock or not UIS.MouseEnabled then return end
-		local z = (OpenDrop and (Inside(OpenDrop.Frame) and 3 or 4)) or (Inside(MainScroll) and 1) or (Inside(Containers) and 2) or 0
+		if ScrollLock then
+			if Held() then return end
+			ScrollLock, force = false, true
+		end
+		local z = not UIS.MouseEnabled and 0 or (OpenDrop and (Inside(OpenDrop.Frame) and 3 or 4)) or (Inside(MainScroll) and 1) or (Inside(Containers) and 2) or 0
 		if z == Zone and not force then return end
 		Zone = z
 		MainScroll.ScrollingEnabled = z == 1 or z == 0
@@ -2956,20 +2959,21 @@ function veltrolib:MakeWindow(Configs)
 			Holder.MouseButton1Down:Connect(function()
 				Pulse()
 				LockScroll(true)
-				while Held() do
-					task.wait()
-					SetSlider(Snap(math.clamp((PlayerMouse.X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1) * (Max - Min) + Min))
-				end
+				pcall(function()
+					while Held() do
+						task.wait()
+						SetSlider(Snap(math.clamp((PlayerMouse.X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1) * (Max - Min) + Min))
+					end
+				end)
 				LockScroll(false)
 			end)
 			ValueInput:GetPropertyChangedSignal("Text"):Connect(function()
 				local clean = ValueInput.Text:gsub("[^%d%.%-]", "")
 				if clean ~= ValueInput.Text then ValueInput.Text = clean end
 			end)
-			ValueInput.Focused:Connect(function() focused = true LockScroll(true) end)
+			ValueInput.Focused:Connect(function() focused = true end)
 			ValueInput.FocusLost:Connect(function()
 				focused = false
-				LockScroll(false)
 				local n = tonumber(ValueInput.Text)
 				if not n then ValueInput.Text = Fmt(cur) return end
 				local cl = math.clamp(n, Min, Max)
