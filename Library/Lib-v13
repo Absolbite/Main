@@ -1615,9 +1615,9 @@ function veltrolib:MakeWindow(Configs)
 	ControlSize2:GetPropertyChangedSignal("Position"):Connect(ControlSize)
 
 	local ScrollLock, Zone = false, nil
-	local function Inside(g)
+	local function Inside(g, x, y)
 		local p, z = g.AbsolutePosition, g.AbsoluteSize
-		local x, y = PlayerMouse.X, PlayerMouse.Y
+		x, y = x or PlayerMouse.X, y or PlayerMouse.Y
 		return x >= p.X and x <= p.X + z.X and y >= p.Y and y <= p.Y + z.Y
 	end
 	local function ScrollZone(force)
@@ -1641,7 +1641,23 @@ function veltrolib:MakeWindow(Configs)
 		end
 	end
 	local ScrollConn = UIS.InputChanged:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseMovement then ScrollZone() end end)
-	MainFrame.Destroying:Once(function() ScrollConn:Disconnect() end)
+	local Touches = 0
+	local TouchBegan = UIS.InputBegan:Connect(function(i)
+		if i.UserInputType ~= Enum.UserInputType.Touch then return end
+		Touches += 1
+		if Touches > 1 or ScrollLock or OpenDrop then return end
+		local x, y = i.Position.X, i.Position.Y
+		local z = Inside(MainScroll, x, y) and 1 or Inside(Containers, x, y) and 2 or 0
+		if z == 0 then return end
+		MainScroll.ScrollingEnabled = z == 1
+		for _, t in Window.Scrolls do t.ScrollingEnabled = z == 2 end
+	end)
+	local TouchEnded = UIS.InputEnded:Connect(function(i)
+		if i.UserInputType ~= Enum.UserInputType.Touch then return end
+		Touches = math.max(Touches - 1, 0)
+		if Touches == 0 and not ScrollLock then ScrollZone(true) end
+	end)
+	MainFrame.Destroying:Once(function() ScrollConn:Disconnect() TouchBegan:Disconnect() TouchEnded:Disconnect() end)
 
 	ControlSize1.InputBegan:Connect(function(Input)
 		if not IsPress(Input) then return end
