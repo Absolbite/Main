@@ -947,7 +947,7 @@ zoomout 10747384679
 local veltrolib = {
 	Themes = Themes,
 	Info = {Version = "13.0.0"},
-	Save = {UISize = {550, 380}, TabSize = 135, TabHeight = 32, Theme = "Darker", Transparency = 0.03, MinimizeButtons = {}, MainImage = "", Scale = 465, LoadMethod = "Fast", SelectedImage = "", ImageVisibility = 1, ElementVisibility = 5},
+	Save = {UISize = {550, 380}, TabHeight = 32, Theme = "Darker", Transparency = 0.03, MinimizeButtons = {}, MainImage = "", Scale = 465, LoadMethod = "Fast", SelectedImage = "", ImageVisibility = 1, ElementVisibility = 5},
 	LogoTransparency = 0.45,
 	Settings = {}, Connection = {}, Instances = {}, Elements = {}, Options = {}, Flags = {}, Tabs = {}, Icons = Icons
 }
@@ -1557,8 +1557,9 @@ function veltrolib:MakeWindow(Configs)
 		AnchorPoint = Vector2.new(0, 0.5), Position = UD2(0, 33 + w1 + w2, 0.5), Size = UD2(0, 200, 0, 18), BackgroundTransparency = 1, Name = "TagHolder"
 	}, {Create("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Left, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UD(0, 5), SortOrder = Enum.SortOrder.LayoutOrder})})
 
+	local TabW = 70
 	local MainScroll = InsertTheme(Create("ScrollingFrame", Components, {
-		Size = UD2(0, veltrolib.Save.TabSize, 1, -28), ScrollBarImageColor3 = Theme["Color Theme"], Position = UD2(0, 0, 1, 0), AnchorPoint = Vector2.new(0, 1),
+		Size = UD2(0, TabW, 1, -28), ScrollBarImageColor3 = Theme["Color Theme"], Position = UD2(0, 0, 1, 0), AnchorPoint = Vector2.new(0, 1),
 		ScrollBarThickness = 1.5, BackgroundTransparency = 1, ScrollBarImageTransparency = 1, CanvasSize = UDim2.new(), AutomaticCanvasSize = "Y",
 		ScrollingDirection = "Y", BorderSizePixel = 0, Name = "Tab Scroll"
 	}, {
@@ -1601,7 +1602,7 @@ function veltrolib:MakeWindow(Configs)
 	local function ControlSize()
 		local P1, P2 = ControlSize1.Position, ControlSize2.Position
 		ControlSize1.Position = UDim2.fromOffset(math.clamp(P1.X.Offset, 430, 1000), math.clamp(P1.Y.Offset, 200, 500))
-		local W = math.clamp(P2.X.Offset, 45, 135) < 90 and 45 or 135
+		local W = P2.X.Offset < (45 + TabW) / 2 and 45 or TabW
 		ControlSize2.Position = UD2(0, W, 1, 0)
 		MainScroll.Size = UD2(0, W, 1, -28)
 		Containers.Size = UD2(1, -W, 1, -28)
@@ -1629,7 +1630,6 @@ function veltrolib:MakeWindow(Configs)
 		Zone = z
 		MainScroll.ScrollingEnabled = z == 1 or z == 0
 		for _, t in Window.Scrolls do t.ScrollingEnabled = z == 2 or z == 0 end
-		if OpenDrop then OpenDrop.Scroll.ScrollingEnabled = z == 3 end
 	end
 	local function LockScroll(on)
 		ScrollLock = on
@@ -2049,8 +2049,14 @@ function veltrolib:MakeWindow(Configs)
 		}), "TabBG")
 		Make("Corner", TabSelect, UD(0, 3))
 		local off = TIcon and 31 or 14
+		local need = math.min(math.ceil(5 + off + TextService:GetTextSize(TName, 10, Font.GothamBold, Vector2.new(1e5, 1e5)).X + 15), 220)
+		if need > TabW then
+			local Open = ControlSize2.Position.X.Offset == TabW
+			TabW = need
+			if Open then ControlSize2.Position = UD2(0, TabW, 1, 0) end
+		end
 		local LabelTitle = InsertTheme(Create("TextLabel", TabSelect, {
-			Size = UD2(1, -off - 8, 1), Position = UDim2.fromOffset(off, 0), BackgroundTransparency = 1, Font = Font.GothamBold, Text = TName,
+			Size = UD2(1, -off, 1), Position = UDim2.fromOffset(off, 0), BackgroundTransparency = 1, Font = Font.GothamBold, Text = TName,
 			TextColor3 = Theme["Color Text"], TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = "AtEnd"
 		}), "Text")
 		local LabelIcon = InsertTheme(Create("ImageLabel", TabSelect, {
