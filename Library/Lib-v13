@@ -1,9 +1,4 @@
-local CR = (type(cloneref) == "function" and cloneref) or (type(clonereference) == "function" and clonereference) or function(x) return x end
-local function GS(n)
-	local s = game:GetService(n)
-	local ok, c = pcall(CR, s)
-	return ok and c or s
-end
+local function GS(n) return game:GetService(n) end
 local TextService, UIS, TweenService, HttpService, RunService, CoreGui, Players =
 	GS"TextService", GS"UserInputService", GS"TweenService", GS"HttpService", GS"RunService", GS"CoreGui", GS"Players"
 local Player = Players.LocalPlayer
@@ -999,32 +994,19 @@ local SaveFolder = SaveRoot .. "/Ui-Settings"
 local SaveFile = SaveFolder .. "/Veltro-Lib-Ui.json"
 local ImgCache = SaveFolder .. "/images"
 local CacheDir = SaveFolder .. "/cache"
-local function G(n, sub)
-	local ok, v = pcall(function()
-		local e = getgenv and getgenv() or getfenv()
-		local r = e[n]
-		if sub then r = r[sub] end
-		return r
-	end)
-	return ok and type(v) == "function" and v or nil
-end
+local function Fn(f) return type(f) == "function" and f or nil end
 local function Safe(f) return f and function(...) local ok, r = pcall(f, ...) return ok and r end end
 local FS = {
-	isfile = Safe(G"isfile"), isfolder = Safe(G"isfolder"), makefolder = G"makefolder",
-	writefile = G"writefile", readfile = G"readfile", listfiles = G"listfiles"
+	isfile = Safe(Fn(isfile)), isfolder = Safe(Fn(isfolder)), makefolder = Fn(makefolder),
+	writefile = Fn(writefile), readfile = Fn(readfile), listfiles = Fn(listfiles)
 }
-local GetAsset = G"getcustomasset" or G"getsynasset"
-local SetClip = G"setclipboard" or G"toclipboard"
-local Req = G"request" or G"http_request" or G("syn", "request") or G("http", "request")
+local GetAsset = Fn(getcustomasset)
+local SetClip = Fn(setclipboard)
 local CanFS = FS.isfile and FS.isfolder and FS.makefolder and FS.writefile and FS.readfile and true or false
 
 local function HttpFetch(url)
 	local ok, body = pcall(game.HttpGet, game, url)
 	if ok and type(body) == "string" and #body > 0 then return body end
-	if Req then
-		local ok2, res = pcall(Req, {Url = url, Method = "GET"})
-		if ok2 and type(res) == "table" and type(res.Body) == "string" and #res.Body > 0 then return res.Body end
-	end
 end
 
 local function EnsureFolders()
@@ -1139,26 +1121,14 @@ local Theme = Themes[veltrolib.Save.Theme]
 local CurrentTransparency = veltrolib.Save.Transparency or 0.03
 local _MainFrame, _MainGradient
 
-local function GuiRoots()
-	local roots = {CoreGui}
-	local pg = Player:FindFirstChild("PlayerGui")
-	if pg then roots[#roots + 1] = pg end
-	return roots
-end
-for _, root in GuiRoots() do
-	for _, n in {"Veltrolib", "smooth library"} do
-		pcall(function()
-			local old = root:FindFirstChild(n)
-			if old then old:Destroy() end
-		end)
-	end
-end
+pcall(function()
+	local old = CoreGui:FindFirstChild("Veltrolib")
+	if old then old:Destroy() end
+end)
 local ScreenGui = Create("ScreenGui", {Name = "Veltrolib", ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ResetOnSpawn = false}, {
 	Create("UIScale", {Scale = UIScale, Name = "Scale"})
 })
-for _, root in GuiRoots() do
-	if pcall(function() ScreenGui.Parent = root end) and ScreenGui.Parent == root then break end
-end
+pcall(function() ScreenGui.Parent = CoreGui end)
 
 local TweenCache = {}
 local function CreateTween(Cfg)
