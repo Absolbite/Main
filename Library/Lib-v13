@@ -1510,7 +1510,7 @@ function veltrolib:MakeWindow(Configs)
 	end
 
 	local Smooth = (Configs.LoadMethod or veltrolib.Save.LoadMethod) == "Smooth"
-	local Minimized, SaveSize, WaitClick
+	local Minimized, SaveSize, WaitClick, MinimizeBtnCustomImage
 	local Window, FirstTab = {Scrolls = {}}, false
 
 	local UISizeX, UISizeY = unpack(veltrolib.Save.UISize)
@@ -1668,11 +1668,11 @@ function veltrolib:MakeWindow(Configs)
 		end
 	end)
 
-	local CloseButton = Create("TextButton", {
-		Size = UD2(0, 20, 0, 20), Position = UD2(1, -7, 0.5), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1,
-		Text = "â", TextSize = 18, Font = Font.GothamBold, TextColor3 = Theme["Color Text"], AutoButtonColor = false, Name = "Close"
+	local CloseButton = Create("ImageButton", {
+		Size = UD2(0, 14, 0, 14), Position = UD2(1, -10, 0.5), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1,
+		Image = "rbxassetid://10747384394", AutoButtonColor = false, Name = "Close"
 	})
-	local MinimizeButton = SetProps(CloseButton:Clone(), {Position = UD2(1, -32, 0.5), Text = "â", Name = "Minimize"})
+	local MinimizeButton = SetProps(CloseButton:Clone(), {Position = UD2(1, -35, 0.5), Image = "rbxassetid://10734896206", Name = "Minimize"})
 	SetChildren(Create("Folder", TopBar, {Name = "Buttons"}), {CloseButton, MinimizeButton})
 
 	function Window:CloseBtn()
@@ -1682,7 +1682,7 @@ function veltrolib:MakeWindow(Configs)
 		if WaitClick then return end
 		WaitClick = true
 		local open = Minimized
-		MinimizeButton.Text = open and "â" or "ï¼"
+		MinimizeButton.Image = MinimizeBtnCustomImage or (open and "rbxassetid://10734896206" or "rbxassetid://10734924532")
 		if not open then SaveSize = MainFrame.Size end
 		ControlSize1.Visible, ControlSize2.Visible = open, open
 		CreateTween({MainFrame, "Size", open and SaveSize or UDim2.fromOffset(MainFrame.Size.X.Offset, 28), 0.25, true})
@@ -1892,6 +1892,8 @@ function veltrolib:MakeWindow(Configs)
 					local id = Trim(BtnIn.Text)
 					if id == "" then return end
 					Pv.Image, Pv.Visible = id, true
+					MinimizeBtnCustomImage = id
+					MinimizeButton.Image = id
 					for _, b in veltrolib.Save.MinimizeButtons or {} do b.image = id end
 					SaveJson(veltrolib.Save)
 				end)
