@@ -1194,7 +1194,9 @@ end
 local function PanelT(add) return Theme["Panel Transparency"] or math.clamp(CurrentTransparency + add, 0, 0.95) end
 local function StrokeT(i) if i.ClassName == "UIStroke" then i.Transparency = Theme["Stroke Transparency"] or 0 end end
 
+local function KnobColor(on) return on and Theme["Color Theme"] or Theme["Color Dark Text"] end
 local ThemeApply = {
+	Knob = function(i) i.BackgroundColor3 = KnobColor(i:GetAttribute("On")) end,
 	Gradient = function(i) i.Color = Theme["Color Hub 1"] end,
 	Frame = function(i) i.BackgroundColor3 = Theme["Color Hub 2"] i.BackgroundTransparency = PanelT(0.55) end,
 	SectionFrame = function(i) i.BackgroundColor3 = Theme["Color Hub 2"] i.BackgroundTransparency = PanelT(0.35) end,
@@ -2416,8 +2418,8 @@ function veltrolib:MakeWindow(Configs)
 			Make("Corner", Holder, UD(0.5, 0))
 			local Track = Create("Frame", Holder, {BackgroundTransparency = 1, Size = UD2(0.8, 0, 0.8, 0), Position = UD2(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5)})
 			local Knob = InsertTheme(Create("Frame", Track, {
-				Size = UD2(0, 12, 0, 12), Position = UD2(0, 0, 0.5), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme["Color Theme"]
-			}), "Theme")
+				Size = UD2(0, 12, 0, 12), Position = UD2(0, 0, 0.5), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = KnobColor(false)
+			}), "Knob")
 			Make("Corner", Knob, UD(0.5, 0))
 			AddFlash(Button)
 
@@ -2427,9 +2429,9 @@ function veltrolib:MakeWindow(Configs)
 				Busy, Default = true, Val
 				SetFlag(Flag, Val)
 				Funcs.FireCallback(Callback, Val)
-				CreateTween({Knob, "Position", UD2(Val and 1 or 0, 0, 0.5), 0.25})
-				CreateTween({Knob, "BackgroundTransparency", Val and 0 or 0.8, 0.25})
-				CreateTween({Knob, "AnchorPoint", Vector2.new(Val and 1 or 0, 0.5), 0.25})
+				Knob:SetAttribute("On", Val and true or false)
+				CreateTween({Knob, "Position", UD2(Val and 1 or 0, Val and -12 or 0, 0.5), 0.2})
+				CreateTween({Knob, "BackgroundColor3", KnobColor(Val), 0.2})
 				Busy = false
 			end
 			task.spawn(SetToggle, Default)
@@ -2646,13 +2648,24 @@ function veltrolib:MakeWindow(Configs)
 			end
 			local function RemoveValue(n) local i = table.find(SelectedValues, n) if i then table.remove(SelectedValues, i) end end
 			local function Snap() return Multi and table.concat(SelectedValues, "\0") or Selected end
+			local function Stop(Row)
+				if Row.Tw then
+					for _, t in Row.Tw do t:Cancel() end
+					Row.Tw = nil
+				end
+			end
 			local function Paint(Row)
 				local On, Btn = Row.Opt.on, Row.Btn
+				Stop(Row)
 				Btn:SetAttribute("Selected", On)
 				Btn.BackgroundColor3 = Theme["Color Theme"]
 				Btn.BackgroundTransparency = On and 0.7 or OptTrans
 				Row.Label.TextTransparency = On and 0 or 0.4
-				if Row.Ball then Row.Ball.BackgroundTransparency = On and 0 or 0.8 end
+				local Ball = Row.Ball
+				if Ball then
+					Ball:SetAttribute("On", On and true or false)
+					Ball.BackgroundColor3 = KnobColor(On)
+				end
 			end
 			local function Mark(Opt, Anim)
 				for _, Row in Pool do
@@ -2660,11 +2673,10 @@ function veltrolib:MakeWindow(Configs)
 						Paint(Row)
 						if Anim and Opt.on then
 							Row.Btn.BackgroundTransparency, Row.Label.TextTransparency = OptTrans, 0.4
-							CreateTween({Row.Btn, "BackgroundTransparency", 0.7, 0.12})
-							CreateTween({Row.Label, "TextTransparency", 0, 0.12})
+							Row.Tw = {CreateTween({Row.Btn, "BackgroundTransparency", 0.7, 0.12}), CreateTween({Row.Label, "TextTransparency", 0, 0.12})}
 							if Row.Ball then
-								Row.Ball.BackgroundTransparency = 0.8
-								CreateTween({Row.Ball, "BackgroundTransparency", 0, 0.12})
+								Row.Ball.BackgroundColor3 = KnobColor(false)
+								Row.Tw[3] = CreateTween({Row.Ball, "BackgroundColor3", KnobColor(true), 0.12})
 							end
 						end
 						return
@@ -2691,8 +2703,8 @@ function veltrolib:MakeWindow(Configs)
 				local Ball
 				if Multi then
 					Ball = InsertTheme(Create("Frame", Btn, {
-						Position = UD2(0, 8, 0.5), Size = UD2(0, 4, 0, 4), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = 0.8, ZIndex = Z
-					}), "Theme")
+						Position = UD2(0, 8, 0.5), Size = UD2(0, 4, 0, 4), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = KnobColor(false), ZIndex = Z
+					}), "Knob")
 					Make("Corner", Ball, UD(0.5, 0))
 				end
 				local Label = InsertTheme(Create("TextLabel", Btn, {
@@ -2703,12 +2715,15 @@ function veltrolib:MakeWindow(Configs)
 				Btn.Activated:Connect(function() if Row.Opt then SelectOpt(Row.Opt) end end)
 				Pool[#Pool + 1] = Row
 			end
-			Render = function()
+			local LastFirst
+			Render = function(Scrolled)
 				local n, H = #View, DropFrame.Size.Y.Offset
 				ScrollFrame.CanvasSize = UD2(0, 0, 0, n > 0 and n * 25 + 4 or 0)
 				local need = math.min(n, math.ceil((H > 35 and H - 35 or 300) / 25) + 4)
 				while #Pool < need do NewRow() end
 				local First = math.clamp(math.floor((ScrollFrame.CanvasPosition.Y / UIScale - 4) / 25) + 1, 1, math.max(1, n - #Pool + 1))
+				if Scrolled and First == LastFirst then return end
+				LastFirst = First
 				for k, Row in Pool do
 					local i, Opt = First + k - 1, View[First + k - 1]
 					Row.Opt = Opt
@@ -2814,7 +2829,7 @@ function veltrolib:MakeWindow(Configs)
 				ScrollFrame.CanvasPosition = Vector2.zero
 				Refresh()
 			end)
-			ScrollFrame:GetPropertyChangedSignal("CanvasPosition"):Connect(function() if DropFrame.Visible then Render() end end)
+			ScrollFrame:GetPropertyChangedSignal("CanvasPosition"):Connect(function() if DropFrame.Visible then Render(true) end end)
 			Button.Activated:Connect(Toggle)
 			Button.Destroying:Once(function()
 				Dead, Queue = true, {}
@@ -2915,8 +2930,8 @@ function veltrolib:MakeWindow(Configs)
 			local Indicator = InsertTheme(Create("Frame", Bar, {BackgroundColor3 = Theme["Color Theme"], Size = UDim2.fromScale(0, 1), BorderSizePixel = 0}), "Theme")
 			Make("Corner", Indicator, UD(0.5, 0))
 			local Icon = InsertTheme(Create("Frame", Bar, {
-				Size = UD2(0, 12, 0, 12), BackgroundColor3 = Theme["Color Theme"], Position = UDim2.fromScale(0, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 0.2
-			}), "Theme")
+				Size = UD2(0, 12, 0, 12), BackgroundColor3 = KnobColor(false), Position = UDim2.fromScale(0, 0.5), AnchorPoint = Vector2.new(0.5, 0.5)
+			}), "Knob")
 			Make("Corner", Icon, UD(0.5, 0))
 			local InputHolder = InsertTheme(Create("Frame", Button, {
 				Size = UD2(0, IW, 0, 18), Position = UD2(1, -(RM + SW + GAP), 0.5), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = 0.85
@@ -2935,6 +2950,11 @@ function veltrolib:MakeWindow(Configs)
 			local function Visual(v)
 				local s = Max == Min and 0 or math.clamp((v - Min) / (Max - Min), 0, 1)
 				Icon.Position, Indicator.Size = UD2(s, 0, 0.5, 0), UDim2.fromScale(s, 1)
+				local on = s > 0
+				if Icon:GetAttribute("On") ~= on then
+					Icon:SetAttribute("On", on)
+					CreateTween({Icon, "BackgroundColor3", KnobColor(on), 0.2})
+				end
 			end
 			local function SetSlider(v, skip)
 				if type(v) ~= "number" then return end
@@ -2954,7 +2974,8 @@ function veltrolib:MakeWindow(Configs)
 				pcall(function()
 					while Held() do
 						task.wait()
-						SetSlider(Snap(math.clamp((PlayerMouse.X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1) * (Max - Min) + Min))
+						local v = Snap(math.clamp((PlayerMouse.X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1) * (Max - Min) + Min)
+						if v ~= cur then SetSlider(v) end
 					end
 				end)
 				LockScroll(false)
