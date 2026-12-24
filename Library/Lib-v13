@@ -1394,7 +1394,7 @@ local function FolderImages()
 		EnsureFolders()
 		for _, f in FS.listfiles(ImgCache) do
 			local n, e = tostring(f):match("([^/\\]+)%.(%w+)$")
-			if n and ImgExt[e:lower()] then out[n] = f end
+			if n and ImgExt[e:lower()] then out[n] = ImgCache .. "/" .. n .. "." .. e end
 		end
 	end)
 	return out
