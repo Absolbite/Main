@@ -947,7 +947,7 @@ zoomout 10747384679
 local veltrolib = {
 	Themes = Themes,
 	Info = {Version = "13.0.0"},
-	Save = {UISize = {550, 380}, TabHeight = 32, Theme = "Darker", Transparency = 0.03, MinimizeButtons = {}, MainImage = "", Scale = 465, LoadMethod = "Fast", SelectedImage = "", ImageVisibility = 1, ElementVisibility = 5},
+	Save = {UISize = {450, 380}, TabHeight = 32, Theme = "Darker", Transparency = 0.03, MinimizeButtons = {}, MainImage = "", Scale = 465, LoadMethod = "Fast", SelectedImage = "", ImageVisibility = 1, ElementVisibility = 5},
 	LogoTransparency = 0.45,
 	Settings = {}, Connection = {}, Instances = {}, Elements = {}, Options = {}, Flags = {}, Tabs = {}, Icons = Icons
 }
