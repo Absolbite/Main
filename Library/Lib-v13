@@ -1119,7 +1119,8 @@ end
 
 local Theme = Themes[veltrolib.Save.Theme]
 local CurrentTransparency = veltrolib.Save.Transparency or 0.03
-local _MainFrame, _MainGradient
+local _MainFrame, _MainGradient, _Video, _Shade
+local VidExt = {webm = true, mp4 = true}
 
 pcall(function()
 	local old = CoreGui:FindFirstChild("Veltrolib")
@@ -1166,6 +1167,15 @@ end
 
 local E = veltrolib.Elements
 local function Make(n, ...) return E[n](...) end
+local function SetVideo(id)
+	if _Video then _Video:Destroy() _Video, _Shade = nil, nil end
+	if not id or not _MainFrame then return end
+	_Video = Create("VideoFrame", _MainFrame, {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Looped = true, Volume = 0, ZIndex = 0, Video = id})
+	Make("Corner", _Video, UD(0, 7))
+	_Shade = InsertTheme(Create("Frame", _Video, {Size = UDim2.fromScale(1, 1), BorderSizePixel = 0, BackgroundColor3 = Theme["Color Hub 2"], BackgroundTransparency = veltrolib.Save.ImageVisibility, ZIndex = 0}), "Main")
+	Make("Corner", _Shade, UD(0, 7))
+	_Video:Play()
+end
 E.Corner = function(p, r) return Create("UICorner", p, {CornerRadius = r or UD(0, 7)}) end
 E.Stroke = function(p, props, color, th)
 	return InsertTheme(SetProps(Create("UIStroke", p, {Color = color or Theme["Color Stroke"], Thickness = th or 1, Transparency = Theme["Stroke Transparency"] or 0, ApplyStrokeMode = "Border"}), props), "Stroke")
@@ -1219,59 +1229,57 @@ local ThemeApply = {
 
 local function ButtonFrame(Parent, Title, Description, HolderSize)
 	local hasDesc = type(Description) == "string" and Description:gsub(" ", ""):len() > 0
-	local H = 25
+	local H = 35
 	local Frame = InsertTheme(Create("TextButton", Parent, {
-		Size = UD2(1, 0, 0, hasDesc and 38 or H), Text = "", AutoButtonColor = false,
+		Size = UD2(1, 0, 0, hasDesc and 48 or H), Text = "", AutoButtonColor = false,
 		BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = ElementT(), Name = "Option"
 	}), "ElementBG")
 	Make("Corner", Frame, UD(0, 3))
 
 	local TitleL = InsertTheme(Create("TextLabel", Frame, {
-		Font = Font.GothamMedium, TextColor3 = Theme["Color Text"], Size = HolderSize, Position = UD2(0, 10, 0, 7),
-		BackgroundTransparency = 1, TextTruncate = "AtEnd", TextSize = 10, TextXAlignment = "Left", TextYAlignment = "Center", Text = ""
+		Font = Font.GothamMedium, TextColor3 = Theme["Color Text"], Size = HolderSize, Position = UD2(0, 10, 0, 12.5),
+		BackgroundTransparency = 1, TextWrapped = true, TextSize = 10, TextXAlignment = "Left", TextYAlignment = "Center", Text = ""
 	}), "Text")
 	local DescL = InsertTheme(Create("TextLabel", Frame, {
-		Font = Font.Gotham, TextColor3 = Theme["Color Text"], Size = UD2(1, -20, 0, 0), Position = UD2(0, 10, 0, 21),
+		Font = Font.Gotham, TextColor3 = Theme["Color Text"], Size = UD2(1, -20, 0, 0), Position = UD2(0, 10, 0, 26),
 		BackgroundTransparency = 1, TextWrapped = true, TextSize = 9, LineHeight = 1.25, TextXAlignment = "Left", TextYAlignment = "Top", Text = "", Visible = false
 	}), "Text")
 
-	local function Center(on)
-		TitleL.Position = on and UD2(0, 10, 0.5, 0) or UD2(0, 10, 0, 9)
-		TitleL.AnchorPoint = on and Vector2.new(0, 0.5) or Vector2.zero
+	local function Height(L, w)
+		local plain = L.Text:gsub("<[^<>]->", "")
+		return TextService:GetTextSize(plain == "" and " " or plain, L.TextSize, L.Font, Vector2.new(w, math.huge)).Y
 	end
-	if not hasDesc then Center(true) end
+	local function Fit()
+		local full, off = Frame.AbsoluteSize.X / UIScale, HolderSize.X.Offset
+		if full <= 0 then full = 300 end
+		local w = math.max(full + off, 40)
+		local th = math.max(Height(TitleL, w), 10)
+		TitleL.Size = UD2(1, off, 0, th)
+		if not DescL.Visible then
+			Frame.Size = UD2(1, 0, 0, H - 10 + th)
+			return
+		end
+		local h = Height(DescL, w) * DescL.LineHeight
+		DescL.Position, DescL.Size = UD2(0, 10, 0, 16 + th), UD2(1, off, 0, h)
+		Frame.Size = UD2(1, 0, 0, 26 + th + h)
+	end
 
-	local Label, resizeConn = {}
+	local Label = {}
 	function Label:SetTitle(v)
 		if type(v) == "string" and v:gsub(" ", ""):len() > 0 then
 			TitleL.RichText = NeedsRichText(v)
 			TitleL.Text = v
+			Fit()
 		end
-	end
-	local function Fit()
-		local plain = DescL.Text:gsub("<[^<>]->", "")
-		if plain == "" then plain = " " end
-		local w = (Frame.AbsoluteSize.X - 20) / UIScale
-		if w <= 0 then w = 200 end
-		local h = TextService:GetTextSize(plain, DescL.TextSize, DescL.Font, Vector2.new(w, math.huge)).Y * DescL.LineHeight
-		DescL.Size = UD2(1, -20, 0, h)
-		Frame.Size = UD2(1, 0, 0, 29 + h)
 	end
 	function Label:SetDesc(v)
-		if resizeConn then resizeConn:Disconnect() resizeConn = nil end
-		if type(v) == "string" and v:gsub(" ", ""):len() > 0 then
-			DescL.Visible, DescL.RichText, DescL.Text = true, NeedsRichText(v), v
-			Center(false)
-			Fit()
-			resizeConn = Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(Fit)
-		else
-			DescL.Visible, DescL.Text = false, ""
-			Center(true)
-			Frame.Size = UD2(1, 0, 0, H)
-		end
+		local on = type(v) == "string" and v:gsub(" ", ""):len() > 0
+		DescL.RichText, DescL.Text, DescL.Visible = on and NeedsRichText(v), on and v or "", on
+		Fit()
 	end
 	Label:SetTitle(Title)
 	Label:SetDesc(Description)
+	Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(Fit)
 	return Frame, Label
 end
 
@@ -1363,12 +1371,15 @@ function veltrolib:SetScale(s)
 	ScreenGui.Scale.Scale = UIScale
 end
 
-function veltrolib:SetBackgroundImage(raw)
-	local id = Trim(raw)
-	if id ~= "" then id = veltrolib:GetIcon(id) end
-	if _MainFrame then _MainFrame.Image = id end
+function veltrolib:SetBackgroundImage(raw, video)
+	local src = Trim(raw)
+	local ext = src:lower():gsub("[?#].*$", ""):match("%.(%w+)$")
+	video = video or VidExt[ext]
+	local id = src ~= "" and veltrolib:GetIcon(src) or ""
+	SetVideo(video and id ~= "" and id or nil)
+	if _MainFrame then _MainFrame.Image = video and "" or id end
 	if _MainGradient then _MainGradient.Enabled = id == "" end
-	veltrolib.Save.MainImage = id
+	veltrolib.Save.MainImage = not video and id or src:find("^https?://") and src or ""
 	SaveJson(veltrolib.Save)
 end
 
@@ -1376,6 +1387,7 @@ function veltrolib:SetImageVisibility(v)
 	v = math.clamp((tonumber(v) or 100) / 100, 0, 1)
 	veltrolib.Save.ImageVisibility = v
 	if _MainFrame then _MainFrame.ImageTransparency = 1 - v end
+	if _Shade then _Shade.BackgroundTransparency = v end
 	SaveJson(veltrolib.Save)
 end
 
@@ -1387,7 +1399,7 @@ function veltrolib:SetElementVisibility(v)
 	end
 end
 
-local ImgExt = {png = true, jpg = true, jpeg = true}
+local ImgExt = {png = true, jpg = true, jpeg = true, webm = true, mp4 = true}
 local function FolderImages()
 	local out = {}
 	pcall(function()
@@ -1405,7 +1417,7 @@ function veltrolib:ResolveImage(name)
 	if not file then return end
 	if not GetAsset then return end
 	local ok, asset = pcall(GetAsset, file)
-	if ok then return asset end
+	if ok then return asset, VidExt[tostring(file):match("%.(%w+)$"):lower()] end
 end
 
 function veltrolib:GetImageNames()
@@ -1416,9 +1428,9 @@ function veltrolib:GetImageNames()
 end
 
 function veltrolib:SelectImage(name)
-	local id = veltrolib:ResolveImage(name)
+	local id, video = veltrolib:ResolveImage(name)
 	veltrolib.Save.SelectedImage = id and name or ""
-	veltrolib:SetBackgroundImage(id or "")
+	veltrolib:SetBackgroundImage(id or "", video)
 end
 
 function veltrolib:CreateImage(name, url)
@@ -1427,7 +1439,7 @@ function veltrolib:CreateImage(name, url)
 	local file = url:gsub("[?#].*$", ""):match("([^/]+)$") or "image"
 	local base, ext = file:match("^(.-)%.(%w+)$")
 	ext = (ext or "png"):lower()
-	if not ImgExt[ext] then return false, "Only png / jpg / jpeg" end
+	if not ImgExt[ext] then return false, "Only png / jpg / jpeg / webm / mp4" end
 	if name == "" then name = base or file end
 	name = Trim((name:gsub("[\\/:*?\"<>|]", "_")))
 	if name == "" or name:lower() == "none" then name = "image" end
@@ -1530,9 +1542,11 @@ function veltrolib:MakeWindow(Configs)
 	_MainGradient = Make("Gradient", MainFrame, {Rotation = 45})
 	do
 		local sel = veltrolib.Save.SelectedImage
-		local id = sel ~= "" and veltrolib:ResolveImage(sel)
-		if id then MainFrame.Image = id veltrolib.Save.MainImage = id end
-		_MainGradient.Enabled = MainFrame.Image == ""
+		if sel ~= "" and veltrolib:ResolveImage(sel) then
+			veltrolib:SelectImage(sel)
+		else
+			veltrolib:SetBackgroundImage(veltrolib.Save.MainImage)
+		end
 		MainFrame.ImageTransparency = 1 - veltrolib.Save.ImageVisibility
 	end
 	MakeDrag(MainFrame)
@@ -1902,9 +1916,8 @@ function veltrolib:MakeWindow(Configs)
 				MainIn.FocusLost:Connect(function()
 					local id = Trim(MainIn.Text)
 					if id == "" then return end
-					id = veltrolib:GetIcon(id)
-					Pv.Image, Pv.Visible = id, true
 					veltrolib:SetBackgroundImage(id)
+					Pv.Image, Pv.Visible = _MainFrame.Image, true
 				end)
 			end
 		}
@@ -2092,7 +2105,7 @@ function veltrolib:MakeWindow(Configs)
 			ScrollingDirection = "Y", BorderSizePixel = 0, CanvasSize = UDim2.new(), Name = ("Container %i [ %s ]"):format(#ContainerList + 1, TName)
 		}, {
 			Create("UIPadding", {PaddingRight = UD(0, 5), PaddingTop = UD(0, 5), PaddingBottom = UD(0, 6)}),
-			Create("UIListLayout", {Padding = UD(0, 5)})
+			Create("UIListLayout", {Padding = UD(0, 3)})
 		}), "ScrollBar")
 		ContainerList[#ContainerList + 1] = Container
 		Window.Scrolls[#Window.Scrolls + 1] = Container
@@ -2218,14 +2231,14 @@ function veltrolib:MakeWindow(Configs)
 
 			local Clip = Create("Frame", Wrapper, {Size = UD2(1, 0, 0, 0), Position = UD2(0, 0, 0, 25), BackgroundTransparency = 1, ClipsDescendants = true, Name = "SectionClip"})
 			local Inner = Create("Frame", Clip, {Size = UD2(1, 0, 0, 0), BackgroundTransparency = 1, Name = "SectionInner"})
-			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 5)})
+			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 3)})
 			Create("UIPadding", Inner, {PaddingTop = UD(0, 5), PaddingBottom = UD(0, 5)})
 
 			local Heights, Count, isOpen = {}, 0, false
 			local function InnerH()
 				local total, n = 0, 0
 				for _, h in Heights do total += h n += 1 end
-				return n == 0 and 0 or total + (n - 1) * 5 + 5.5
+				return n == 0 and 0 or total + (n - 1) * 3 + 5.5
 			end
 			local function Apply()
 				local h = isOpen and InnerH() or 0
@@ -2283,7 +2296,7 @@ function veltrolib:MakeWindow(Configs)
 				Apply()
 				return result
 			end
-			for n, h in {AddButton = 25, AddToggle = 25, AddSlider = 25, AddDropdown = 25, AddTextBox = 25, AddKeybind = 25, AddParagraph = 38, AddDivider = 10, AddDiscordInvite = 80, AddLoadMethod = 25} do
+			for n, h in {AddButton = 35, AddToggle = 35, AddSlider = 35, AddDropdown = 35, AddTextBox = 35, AddKeybind = 35, AddParagraph = 35, AddDivider = 10, AddDiscordInvite = 80, AddLoadMethod = 35} do
 				Section[n] = function(_, cfg) return WithInner(Tab[n], h, cfg) end
 			end
 			return Section
@@ -2295,17 +2308,17 @@ function veltrolib:MakeWindow(Configs)
 			while C["Text" .. i] do texts[i] = tostring(C["Text" .. i]) i += 1 end
 
 			local Outer = InsertTheme(Create("TextButton", Container, {
-				Size = UD2(1, 0, 0, 25), Text = "", AutoButtonColor = false, BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = ElementT(), Name = "Option"
+				Size = UD2(1, 0, 0, 35), Text = "", AutoButtonColor = false, BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = ElementT(), Name = "Option"
 			}), "ElementBG")
 			Make("Corner", Outer, UD(0, 3))
 			AddFlash(Outer)
-			local Inner = Create("Frame", Outer, {Size = UD2(1, -20, 0, 0), Position = UD2(0, 10, 0, 7), BackgroundTransparency = 1, Name = "InnerLayout"})
+			local Inner = Create("Frame", Outer, {Size = UD2(1, -20, 0, 0), Position = UD2(0, 10, 0, 10), BackgroundTransparency = 1, Name = "InnerLayout"})
 			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 2)})
 
 			local function NewLabel(text, size, order, name)
 				return InsertTheme(Create("TextLabel", Inner, {
 					Size = UD2(1, 0, 0, 14), BackgroundTransparency = 1, Font = Font.GothamMedium, TextColor3 = Theme["Color Text"], TextSize = size,
-					TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, RichText = NeedsRichText(text), Text = text, LayoutOrder = order, Name = name
+					TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, RichText = NeedsRichText(text), Text = text, LayoutOrder = order, Name = name
 				}), "Text")
 			end
 			local TitleL = NewLabel(PName, 10, 0, "Title")
@@ -2318,16 +2331,25 @@ function veltrolib:MakeWindow(Configs)
 				return v:find("%S") ~= nil
 			end
 			local function Resize()
-				local n = 0
-				for _, l in Lines do if l.Visible then n += 1 end end
-				local total = 14 + n * 16
+				local w = Outer.AbsoluteSize.X / UIScale - 20
+				if w <= 0 then w = 280 end
+				local total = -2
+				local function Add(l)
+					local plain = l.Text:gsub("<[^<>]->", "")
+					local h = math.max(14, TextService:GetTextSize(plain, l.TextSize, l.Font, Vector2.new(w, math.huge)).Y + 4)
+					l.Size = UD2(1, 0, 0, h)
+					total += h + 2
+				end
+				Add(TitleL)
+				for _, l in Lines do if l.Visible then Add(l) end end
 				Inner.Size = UD2(1, -20, 0, total)
-				Outer.Size = UD2(1, 0, 0, total + 14)
+				Outer.Size = UD2(1, 0, 0, total + 21)
 			end
 			local function SetText(lbl, v)
 				v = GetStr(v)
 				lbl.RichText, lbl.Text = NeedsRichText(v), v
 				if lbl ~= TitleL then lbl.Visible = Has(v) end
+				if lbl == TitleL then Resize() end
 			end
 			local function SetColor(lbl, c)
 				local ok = typeof(c) == "Color3"
@@ -2336,6 +2358,7 @@ function veltrolib:MakeWindow(Configs)
 			end
 			for _, l in Lines do l.Visible = Has(l.Text) end
 			Resize()
+			Outer:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
 			SetColor(TitleL, C.TitleColor)
 			for idx, l in Lines do SetColor(l, C["Color" .. idx]) end
 			function Paragraph:SetTitle(v, c) SetText(TitleL, v) if c ~= nil then SetColor(TitleL, c) end end
@@ -2374,7 +2397,7 @@ function veltrolib:MakeWindow(Configs)
 			local BFlag = C[3] or C.Flag or false
 			local Pressed = CheckFlag(BFlag) and GetFlag(BFlag) == true
 
-			local FButton, LabelFunc = ButtonFrame(Container, BName, C.Desc or C.Description or "", UD2(1, -20))
+			local FButton, LabelFunc = ButtonFrame(Container, BName, C.Desc or C.Description or "", UD2(1, -42))
 			Create("ImageLabel", FButton, {
 				Size = UD2(0, 14, 0, 14), Position = UD2(1, -10, 0.5), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Image = "rbxassetid://10734898194", ZIndex = 3
 			})
@@ -2411,7 +2434,7 @@ function veltrolib:MakeWindow(Configs)
 			local Default = C[2] or C.Default or false
 			if CheckFlag(Flag) then Default = GetFlag(Flag) end
 
-			local Button, LabelFunc = ButtonFrame(Container, C[1] or C.Name or C.Title or "Toggle", C.Desc or C.Description or "", UD2(1, -38))
+			local Button, LabelFunc = ButtonFrame(Container, C[1] or C.Name or C.Title or "Toggle", C.Desc or C.Description or "", UD2(1, -63))
 			local Holder = InsertTheme(Create("Frame", Button, {
 				Size = UD2(0, 35, 0, 18), Position = UD2(1, -10, 0.5), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = 0.85
 			}), "Theme")
@@ -2469,7 +2492,7 @@ function veltrolib:MakeWindow(Configs)
 				end
 			end
 
-			local Button = ButtonFrame(Container, C[1] or C.Name or C.Title or "Keybind", C.Desc or C.Description or "", UD2(1, -130))
+			local Button = ButtonFrame(Container, C[1] or C.Name or C.Title or "Keybind", C.Desc or C.Description or "", UD2(1, -138))
 			local KeyFrame = InsertTheme(Create("Frame", Button, {
 				Size = UD2(0, 110, 0, 18), Position = UD2(1, -10, 0.5), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = 0.85
 			}), "Theme")
@@ -2520,7 +2543,7 @@ function veltrolib:MakeWindow(Configs)
 				return Width <= 1 and math.floor(Containers.AbsoluteSize.X / UIScale * Width) or Width
 			end
 			local OptTrans = 1
-			local Button = ButtonFrame(Container, C[1] or C.Name or C.Title or "Dropdown", C.Desc or C.Description or "", UD2(1, -180))
+			local Button = ButtonFrame(Container, C[1] or C.Name or C.Title or "Dropdown", C.Desc or C.Description or "", UD2(1, -178))
 			AddFlash(Button)
 
 			local SelFrame = InsertTheme(Create("Frame", Button, {
@@ -2915,7 +2938,7 @@ function veltrolib:MakeWindow(Configs)
 			if CheckFlag(Flag) then Default = GetFlag(Flag) end
 			Default = math.clamp(tonumber(Default) or Min, Min, Max)
 
-			local Button, LabelFunc = ButtonFrame(Container, C[1] or C.Name or C.Title or "Slider!", C.Desc or C.Description or "", UD2(1, -180))
+			local Button, LabelFunc = ButtonFrame(Container, C[1] or C.Name or C.Title or "Slider!", C.Desc or C.Description or "", UD2(1, -178))
 			local Pulse = AddFlash(Button)
 			local RM, IW, GAP = 10, 38, 8
 			local SW = 150 - IW - GAP
@@ -3026,7 +3049,7 @@ function veltrolib:MakeWindow(Configs)
 			if CheckFlag(Flag) and type(GetFlag(Flag)) == "string" then Default = GetFlag(Flag) end
 			if type(Default) ~= "string" then Default = "" end
 
-			local Button = ButtonFrame(Container, C[1] or C.Name or C.Title or "Text Box", C.Desc or C.Description or "", UD2(1, -38))
+			local Button = ButtonFrame(Container, C[1] or C.Name or C.Title or "Text Box", C.Desc or C.Description or "", UD2(1, -178))
 			local Sel = InsertTheme(Create("Frame", Button, {
 				Size = UD2(0, 150, 0, 18), Position = UD2(1, -10, 0.5), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = 0.85
 			}), "Theme")
