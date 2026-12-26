@@ -1617,7 +1617,7 @@ function veltrolib:MakeWindow(Configs)
 
 	local function ControlSize()
 		local P1, P2 = ControlSize1.Position, ControlSize2.Position
-		ControlSize1.Position = UDim2.fromOffset(math.clamp(P1.X.Offset, 200, 900), math.clamp(P1.Y.Offset, 200, 500))
+		ControlSize1.Position = UDim2.fromOffset(math.clamp(P1.X.Offset, 300, 900), math.clamp(P1.Y.Offset, 200, 500))
 		local W = P2.X.Offset < (45 + TabW) / 2 and 45 or TabW
 		ControlSize2.Position = UD2(0, W, 1, 0)
 		MainScroll.Size = UD2(0, W, 1, -28)
