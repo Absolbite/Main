@@ -2458,7 +2458,7 @@ function veltrolib:MakeWindow(Configs)
 				Busy, Default = true, Val
 				SetFlag(Flag, Val)
 				Funcs.FireCallback(Callback, Val)
-								CreateTween({Knob, "Position", UD2(Val and 1 or 0, Val and -12 or 0, 0.5), 0.2})
+				CreateTween({Knob, "Position", UD2(Val and 1 or 0, Val and -12 or 0, 0.5), 0.2})
 				SetKnob(Knob, Val, 0.2)
 				Busy = false
 			end
