@@ -1242,12 +1242,12 @@ local function ButtonFrame(Parent, Title, Description, HolderSize)
 	}), "Text")
 	local DescL = InsertTheme(Create("TextLabel", Frame, {
 		Font = Font.Gotham, TextColor3 = Theme["Color Text"], Size = UD2(1, -20, 0, 0), Position = UD2(0, 10, 0, 21),
-		BackgroundTransparency = 1, TextWrapped = true, TextSize = 9, LineHeight = 1.25, TextXAlignment = "Left", TextYAlignment = "Top", Text = "", Visible = false
+		BackgroundTransparency = 1, TextWrapped = true, TextSize = 9, TextXAlignment = "Left", TextYAlignment = "Top", Text = "", Visible = false
 	}), "Text")
 
 	local function Height(L, w)
-		local plain = L.Text:gsub("<[^<>]->", "")
-		return TextService:GetTextSize(plain == "" and " " or plain, L.TextSize, L.Font, Vector2.new(w, math.huge)).Y
+		local plain = L.Text:gsub("<br%s*/?>", "\n"):gsub("<[^<>]->", "")
+		return math.ceil(TextService:GetTextSize(plain == "" and " " or plain, L.TextSize, L.Font, Vector2.new(w, math.huge)).Y)
 	end
 	local function Fit()
 		local full, off = Frame.AbsoluteSize.X / UIScale, HolderSize.X.Offset
@@ -1259,9 +1259,9 @@ local function ButtonFrame(Parent, Title, Description, HolderSize)
 			Frame.Size = UD2(1, 0, 0, H - 10 + th)
 			return
 		end
-		local h = Height(DescL, w) * DescL.LineHeight
+		local h = Height(DescL, w)
 		DescL.Position, DescL.Size = UD2(0, 10, 0, 11 + th), UD2(1, off, 0, h)
-		Frame.Size = UD2(1, 0, 0, 19 + th + h)
+		Frame.Size = UD2(1, 0, 0, 18 + th + h)
 	end
 
 	local Label = {}
@@ -2104,8 +2104,8 @@ function veltrolib:MakeWindow(Configs)
 			BackgroundTransparency = 1, ScrollBarImageTransparency = 1, ScrollBarImageColor3 = Theme["Color Theme"], AutomaticCanvasSize = "Y",
 			ScrollingDirection = "Y", BorderSizePixel = 0, CanvasSize = UDim2.new(), Name = ("Container %i [ %s ]"):format(#ContainerList + 1, TName)
 		}, {
-			Create("UIPadding", {PaddingRight = UD(0, 5), PaddingTop = UD(0, 5), PaddingBottom = UD(0, 6)}),
-			Create("UIListLayout", {Padding = UD(0, 5)})
+			Create("UIPadding", {PaddingRight = UD(0, 3), PaddingTop = UD(0, 3), PaddingBottom = UD(0, 3)}),
+			Create("UIListLayout", {Padding = UD(0, 4)})
 		}), "ScrollBar")
 		ContainerList[#ContainerList + 1] = Container
 		Window.Scrolls[#Window.Scrolls + 1] = Container
@@ -2231,14 +2231,14 @@ function veltrolib:MakeWindow(Configs)
 
 			local Clip = Create("Frame", Wrapper, {Size = UD2(1, 0, 0, 0), Position = UD2(0, 0, 0, 25), BackgroundTransparency = 1, ClipsDescendants = true, Name = "SectionClip"})
 			local Inner = Create("Frame", Clip, {Size = UD2(1, 0, 0, 0), BackgroundTransparency = 1, Name = "SectionInner"})
-			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 5)})
-			Create("UIPadding", Inner, {PaddingTop = UD(0, 5), PaddingBottom = UD(0, 5)})
+			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 4)})
+			Create("UIPadding", Inner, {PaddingTop = UD(0, 4), PaddingBottom = UD(0, 4)})
 
 			local Heights, Count, isOpen = {}, 0, false
 			local function InnerH()
 				local total, n = 0, 0
 				for _, h in Heights do total += h n += 1 end
-				return n == 0 and 0 or total + (n - 1) * 5 + 5.5
+				return n == 0 and 0 or total + (n - 1) * 4 + 8
 			end
 			local function Apply()
 				local h = isOpen and InnerH() or 0
@@ -2313,11 +2313,11 @@ function veltrolib:MakeWindow(Configs)
 			Make("Corner", Outer, UD(0, 3))
 			AddFlash(Outer)
 			local Inner = Create("Frame", Outer, {Size = UD2(1, -20, 0, 0), Position = UD2(0, 10, 0, 7), BackgroundTransparency = 1, Name = "InnerLayout"})
-			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 2)})
+			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 3)})
 
 			local function NewLabel(text, size, order, name)
 				return InsertTheme(Create("TextLabel", Inner, {
-					Size = UD2(1, 0, 0, 14), BackgroundTransparency = 1, Font = Font.GothamMedium, TextColor3 = Theme["Color Text"], TextSize = size,
+					Size = UD2(1, 0, 0, 10), BackgroundTransparency = 1, Font = Font.GothamMedium, TextColor3 = Theme["Color Text"], TextSize = size,
 					TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, RichText = NeedsRichText(text), Text = text, LayoutOrder = order, Name = name
 				}), "Text")
 			end
@@ -2333,17 +2333,17 @@ function veltrolib:MakeWindow(Configs)
 			local function Resize()
 				local w = Outer.AbsoluteSize.X / UIScale - 20
 				if w <= 0 then w = 280 end
-				local total = -2
+				local total = -3
 				local function Add(l)
-					local plain = l.Text:gsub("<[^<>]->", "")
-					local h = math.max(14, TextService:GetTextSize(plain, l.TextSize, l.Font, Vector2.new(w, math.huge)).Y + 4)
+					local plain = l.Text:gsub("<br%s*/?>", "\n"):gsub("<[^<>]->", "")
+					local h = math.ceil(TextService:GetTextSize(plain, l.TextSize, l.Font, Vector2.new(w, math.huge)).Y)
 					l.Size = UD2(1, 0, 0, h)
-					total += h + 2
+					total += h + 3
 				end
 				Add(TitleL)
 				for _, l in Lines do if l.Visible then Add(l) end end
 				Inner.Size = UD2(1, -20, 0, total)
-				Outer.Size = UD2(1, 0, 0, total + 14)
+				Outer.Size = UD2(1, 0, 0, math.max(25, total + 14))
 			end
 			local function SetText(lbl, v)
 				v = GetStr(v)
@@ -2953,7 +2953,7 @@ function veltrolib:MakeWindow(Configs)
 			local Indicator = InsertTheme(Create("Frame", Bar, {BackgroundColor3 = Theme["Color Theme"], Size = UDim2.fromScale(0, 1), BorderSizePixel = 0}), "Theme")
 			Make("Corner", Indicator, UD(0.5, 0))
 			local Icon = InsertTheme(Create("Frame", Bar, {
-				Size = UD2(0, 12, 0, 12), BackgroundColor3 = KnobColor(false), Position = UDim2.fromScale(0, 0.5), AnchorPoint = Vector2.new(0.5, 0.5)
+				Size = UD2(0, 4, 0, 14), BackgroundColor3 = KnobColor(false), Position = UDim2.fromScale(0, 0.5), AnchorPoint = Vector2.new(0.5, 0.5)
 			}), "Knob")
 			Make("Corner", Icon, UD(0.5, 0))
 			local InputHolder = InsertTheme(Create("Frame", Button, {
@@ -2998,7 +2998,7 @@ function veltrolib:MakeWindow(Configs)
 					while Held() do
 						task.wait()
 						local v = Snap(math.clamp((PlayerMouse.X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1) * (Max - Min) + Min)
-						if v ~= cur then SetSlider(v) end
+						SetSlider(v)
 					end
 				end)
 				LockScroll(false)
