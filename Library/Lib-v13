@@ -1205,8 +1205,14 @@ local function PanelT(add) return Theme["Panel Transparency"] or math.clamp(Curr
 local function StrokeT(i) if i.ClassName == "UIStroke" then i.Transparency = Theme["Stroke Transparency"] or 0 end end
 
 local function KnobColor(on) return on and Theme["Color Theme"] or Theme["Color Dark Text"] end
+local KnobTweens = setmetatable({}, {__mode = "k"})
+local function SetKnob(i, on, time)
+	if KnobTweens[i] then KnobTweens[i]:Cancel() KnobTweens[i] = nil end
+	i:SetAttribute("On", on and true or false)
+	if time and i:IsDescendantOf(game) then KnobTweens[i] = CreateTween({i, "BackgroundColor3", KnobColor(on), time}) else i.BackgroundColor3 = KnobColor(on) end
+end
 local ThemeApply = {
-	Knob = function(i) i.BackgroundColor3 = KnobColor(i:GetAttribute("On")) end,
+	Knob = function(i) SetKnob(i, i:GetAttribute("On")) end,
 	Gradient = function(i) i.Color = Theme["Color Hub 1"] end,
 	Frame = function(i) i.BackgroundColor3 = Theme["Color Hub 2"] i.BackgroundTransparency = PanelT(0.55) end,
 	SectionFrame = function(i) i.BackgroundColor3 = Theme["Color Hub 2"] i.BackgroundTransparency = PanelT(0.35) end,
@@ -1580,7 +1586,7 @@ function veltrolib:MakeWindow(Configs)
 		ScrollingDirection = "Y", BorderSizePixel = 0, Name = "Tab Scroll"
 	}, {
 		Create("UIPadding", {PaddingLeft = UD(0, 5), PaddingRight = UD(0, 6), PaddingTop = UD(0, 5), PaddingBottom = UD(0, 10)}),
-		Create("UIListLayout", {Padding = UD(0, 5)})
+		Create("UIListLayout", {Padding = UD(0, 3)})
 	}), "ScrollBar")
 
 	local Containers = Create("Frame", Components, {
@@ -2203,7 +2209,7 @@ function veltrolib:MakeWindow(Configs)
 			local SIcon = C.Icon or C.Image
 			if SIcon then SIcon = veltrolib:GetIcon(tostring(SIcon)) if SIcon == "" then SIcon = nil end end
 
-			local Wrapper = Create("Frame", Container, {Size = UD2(1, 0, 0, 24), BackgroundTransparency = 1, Name = "Option"})
+			local Wrapper = Create("Frame", Container, {Size = UD2(1, 0, 0, 23), BackgroundTransparency = 1, Name = "Option"})
 			local Header = InsertTheme(Create("TextButton", Wrapper, {
 				Size = UD2(1, 0, 0, 23), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = ElementT(), Text = "", AutoButtonColor = false, Name = "SectionHeader"
 			}), "ElementBG")
@@ -2243,7 +2249,7 @@ function veltrolib:MakeWindow(Configs)
 			local function Apply()
 				local h = isOpen and InnerH() or 0
 				Inner.Size, Clip.Size = UD2(1, 0, 0, h), UD2(1, 0, 0, h)
-				Wrapper.Size = UD2(1, 0, 0, isOpen and 26 + h or 24)
+				Wrapper.Size = UD2(1, 0, 0, isOpen and 25 + h or 23)
 			end
 			local function SetOpen(s)
 				isOpen = s
@@ -2251,11 +2257,11 @@ function veltrolib:MakeWindow(Configs)
 				CreateTween({Line, "BackgroundTransparency", s and 0 or 1, 0.15})
 				local h = s and InnerH() or 0
 				if s then
-					Inner.Size, Clip.Size, Wrapper.Size = UD2(1, 0, 0, 0), UD2(1, 0, 0, 0), UD2(1, 0, 0, 24)
+					Inner.Size, Clip.Size, Wrapper.Size = UD2(1, 0, 0, 0), UD2(1, 0, 0, 0), UD2(1, 0, 0, 23)
 				end
 				CreateTween({Inner, "Size", UD2(1, 0, 0, h), 0.2})
 				CreateTween({Clip, "Size", UD2(1, 0, 0, h), 0.2})
-				CreateTween({Wrapper, "Size", UD2(1, 0, 0, s and 26 + h or 24), 0.2})
+				CreateTween({Wrapper, "Size", UD2(1, 0, 0, s and 25 + h or 23), 0.2})
 			end
 			Header.Activated:Connect(function() SetOpen(not isOpen) end)
 			if StartOpen then task.defer(SetOpen, true) end
@@ -2452,9 +2458,8 @@ function veltrolib:MakeWindow(Configs)
 				Busy, Default = true, Val
 				SetFlag(Flag, Val)
 				Funcs.FireCallback(Callback, Val)
-				Knob:SetAttribute("On", Val and true or false)
 				CreateTween({Knob, "Position", UD2(Val and 1 or 0, Val and -12 or 0, 0.5), 0.2})
-				CreateTween({Knob, "BackgroundColor3", KnobColor(Val), 0.2})
+				SetKnob(Knob, Val, 0.2)
 				Busy = false
 			end
 			task.spawn(SetToggle, Default)
@@ -2974,10 +2979,7 @@ function veltrolib:MakeWindow(Configs)
 				local s = Max == Min and 0 or math.clamp((v - Min) / (Max - Min), 0, 1)
 				Icon.Position, Indicator.Size = UD2(s, 0, 0.5, 0), UDim2.fromScale(s, 1)
 				local on = s > 0
-				if Icon:GetAttribute("On") ~= on then
-					Icon:SetAttribute("On", on)
-					CreateTween({Icon, "BackgroundColor3", KnobColor(on), 0.2})
-				end
+				if Icon:GetAttribute("On") ~= on then SetKnob(Icon, on, 0.2) end
 			end
 			local function SetSlider(v, skip)
 				if type(v) ~= "number" then return end
