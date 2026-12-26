@@ -2104,8 +2104,8 @@ function veltrolib:MakeWindow(Configs)
 			BackgroundTransparency = 1, ScrollBarImageTransparency = 1, ScrollBarImageColor3 = Theme["Color Theme"], AutomaticCanvasSize = "Y",
 			ScrollingDirection = "Y", BorderSizePixel = 0, CanvasSize = UDim2.new(), Name = ("Container %i [ %s ]"):format(#ContainerList + 1, TName)
 		}, {
-			Create("UIPadding", {PaddingRight = UD(0, 3), PaddingTop = UD(0, 3), PaddingBottom = UD(0, 3)}),
-			Create("UIListLayout", {Padding = UD(0, 4)})
+			Create("UIPadding", {PaddingRight = UD(0, 5), PaddingTop = UD(0, 5), PaddingBottom = UD(0, 6)}),
+			Create("UIListLayout", {Padding = UD(0, 3)})
 		}), "ScrollBar")
 		ContainerList[#ContainerList + 1] = Container
 		Window.Scrolls[#Window.Scrolls + 1] = Container
@@ -2203,7 +2203,7 @@ function veltrolib:MakeWindow(Configs)
 			local SIcon = C.Icon or C.Image
 			if SIcon then SIcon = veltrolib:GetIcon(tostring(SIcon)) if SIcon == "" then SIcon = nil end end
 
-			local Wrapper = Create("Frame", Container, {Size = UD2(1, 0, 0, 23), BackgroundTransparency = 1, Name = "Option"})
+			local Wrapper = Create("Frame", Container, {Size = UD2(1, 0, 0, 24), BackgroundTransparency = 1, Name = "Option"})
 			local Header = InsertTheme(Create("TextButton", Wrapper, {
 				Size = UD2(1, 0, 0, 23), BackgroundColor3 = Theme["Color Theme"], BackgroundTransparency = ElementT(), Text = "", AutoButtonColor = false, Name = "SectionHeader"
 			}), "ElementBG")
@@ -2231,19 +2231,19 @@ function veltrolib:MakeWindow(Configs)
 
 			local Clip = Create("Frame", Wrapper, {Size = UD2(1, 0, 0, 0), Position = UD2(0, 0, 0, 25), BackgroundTransparency = 1, ClipsDescendants = true, Name = "SectionClip"})
 			local Inner = Create("Frame", Clip, {Size = UD2(1, 0, 0, 0), BackgroundTransparency = 1, Name = "SectionInner"})
-			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 4)})
-			Create("UIPadding", Inner, {PaddingTop = UD(0, 4), PaddingBottom = UD(0, 4)})
+			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 3)})
+			Create("UIPadding", Inner, {PaddingTop = UD(0, 5), PaddingBottom = UD(0, 5)})
 
 			local Heights, Count, isOpen = {}, 0, false
 			local function InnerH()
 				local total, n = 0, 0
 				for _, h in Heights do total += h n += 1 end
-				return n == 0 and 0 or total + (n - 1) * 4 + 8
+				return n == 0 and 0 or total + (n - 1) * 3 + 5.5
 			end
 			local function Apply()
 				local h = isOpen and InnerH() or 0
 				Inner.Size, Clip.Size = UD2(1, 0, 0, h), UD2(1, 0, 0, h)
-				Wrapper.Size = UD2(1, 0, 0, isOpen and 25 + h or 23)
+				Wrapper.Size = UD2(1, 0, 0, isOpen and 26 + h or 24)
 			end
 			local function SetOpen(s)
 				isOpen = s
@@ -2251,11 +2251,11 @@ function veltrolib:MakeWindow(Configs)
 				CreateTween({Line, "BackgroundTransparency", s and 0 or 1, 0.15})
 				local h = s and InnerH() or 0
 				if s then
-					Inner.Size, Clip.Size, Wrapper.Size = UD2(1, 0, 0, 0), UD2(1, 0, 0, 0), UD2(1, 0, 0, 23)
+					Inner.Size, Clip.Size, Wrapper.Size = UD2(1, 0, 0, 0), UD2(1, 0, 0, 0), UD2(1, 0, 0, 24)
 				end
 				CreateTween({Inner, "Size", UD2(1, 0, 0, h), 0.2})
 				CreateTween({Clip, "Size", UD2(1, 0, 0, h), 0.2})
-				CreateTween({Wrapper, "Size", UD2(1, 0, 0, s and 25 + h or 23), 0.2})
+				CreateTween({Wrapper, "Size", UD2(1, 0, 0, s and 26 + h or 24), 0.2})
 			end
 			Header.Activated:Connect(function() SetOpen(not isOpen) end)
 			if StartOpen then task.defer(SetOpen, true) end
