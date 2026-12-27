@@ -2072,6 +2072,16 @@ function veltrolib:MakeWindow(Configs)
 		function Tag:SetTextColor(v) if typeof(v) == "Color3" then Lbl.TextColor3 = v end end
 		function Tag:Visible(b) Funcs.ToggleVisible(TagFrame, b) end
 		function Tag:Destroy() TagFrame:Destroy() end
+		if type(Cfg.Update) == "function" then
+			local thread = task.spawn(function()
+				while TagFrame.Parent do
+					local ok, v = pcall(Cfg.Update, Tag)
+					if ok and v ~= nil and TagFrame.Parent then Lbl.Text = tostring(v) end
+					task.wait(Cfg.Rate or 1)
+				end
+			end)
+			TagFrame.Destroying:Once(function() pcall(task.cancel, thread) end)
+		end
 		return Tag
 	end
 
