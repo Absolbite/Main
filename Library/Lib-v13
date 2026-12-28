@@ -1119,8 +1119,7 @@ end
 
 local Theme = Themes[veltrolib.Save.Theme]
 local CurrentTransparency = veltrolib.Save.Transparency or 0.03
-local _MainFrame, _MainGradient, _Video, _Shade
-local VidExt = {webm = true, mp4 = true}
+local _MainFrame, _MainGradient
 
 pcall(function()
 	local old = CoreGui:FindFirstChild("Veltrolib")
@@ -1167,15 +1166,6 @@ end
 
 local E = veltrolib.Elements
 local function Make(n, ...) return E[n](...) end
-local function SetVideo(id)
-	if _Video then _Video:Destroy() _Video, _Shade = nil, nil end
-	if not id or not _MainFrame then return end
-	_Video = Create("VideoFrame", _MainFrame, {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Looped = true, Volume = 0, ZIndex = 0, Video = id})
-	Make("Corner", _Video, UD(0, 7))
-	_Shade = InsertTheme(Create("Frame", _Video, {Size = UDim2.fromScale(1, 1), BorderSizePixel = 0, BackgroundColor3 = Theme["Color Hub 2"], BackgroundTransparency = veltrolib.Save.ImageVisibility, ZIndex = 0}), "Main")
-	Make("Corner", _Shade, UD(0, 7))
-	_Video:Play()
-end
 E.Corner = function(p, r) return Create("UICorner", p, {CornerRadius = r or UD(0, 7)}) end
 E.Stroke = function(p, props, color, th)
 	return InsertTheme(SetProps(Create("UIStroke", p, {Color = color or Theme["Color Stroke"], Thickness = th or 1, Transparency = Theme["Stroke Transparency"] or 0, ApplyStrokeMode = "Border"}), props), "Stroke")
@@ -1377,15 +1367,12 @@ function veltrolib:SetScale(s)
 	ScreenGui.Scale.Scale = UIScale
 end
 
-function veltrolib:SetBackgroundImage(raw, video)
-	local src = Trim(raw)
-	local ext = src:lower():gsub("[?#].*$", ""):match("%.(%w+)$")
-	video = video or VidExt[ext]
-	local id = src ~= "" and veltrolib:GetIcon(src) or ""
-	SetVideo(video and id ~= "" and id or nil)
-	if _MainFrame then _MainFrame.Image = video and "" or id end
+function veltrolib:SetBackgroundImage(raw)
+	local id = Trim(raw)
+	if id ~= "" then id = veltrolib:GetIcon(id) end
+	if _MainFrame then _MainFrame.Image = id end
 	if _MainGradient then _MainGradient.Enabled = id == "" end
-	veltrolib.Save.MainImage = not video and id or src:find("^https?://") and src or ""
+	veltrolib.Save.MainImage = id
 	SaveJson(veltrolib.Save)
 end
 
@@ -1393,7 +1380,6 @@ function veltrolib:SetImageVisibility(v)
 	v = math.clamp((tonumber(v) or 100) / 100, 0, 1)
 	veltrolib.Save.ImageVisibility = v
 	if _MainFrame then _MainFrame.ImageTransparency = 1 - v end
-	if _Shade then _Shade.BackgroundTransparency = v end
 	SaveJson(veltrolib.Save)
 end
 
@@ -1405,7 +1391,7 @@ function veltrolib:SetElementVisibility(v)
 	end
 end
 
-local ImgExt = {png = true, jpg = true, jpeg = true, webm = true, mp4 = true}
+local ImgExt = {png = true, jpg = true, jpeg = true}
 local function FolderImages()
 	local out = {}
 	pcall(function()
@@ -1423,7 +1409,7 @@ function veltrolib:ResolveImage(name)
 	if not file then return end
 	if not GetAsset then return end
 	local ok, asset = pcall(GetAsset, file)
-	if ok then return asset, VidExt[tostring(file):match("%.(%w+)$"):lower()] end
+	if ok then return asset end
 end
 
 function veltrolib:GetImageNames()
@@ -1434,9 +1420,9 @@ function veltrolib:GetImageNames()
 end
 
 function veltrolib:SelectImage(name)
-	local id, video = veltrolib:ResolveImage(name)
+	local id = veltrolib:ResolveImage(name)
 	veltrolib.Save.SelectedImage = id and name or ""
-	veltrolib:SetBackgroundImage(id or "", video)
+	veltrolib:SetBackgroundImage(id or "")
 end
 
 function veltrolib:CreateImage(name, url)
@@ -1445,7 +1431,7 @@ function veltrolib:CreateImage(name, url)
 	local file = url:gsub("[?#].*$", ""):match("([^/]+)$") or "image"
 	local base, ext = file:match("^(.-)%.(%w+)$")
 	ext = (ext or "png"):lower()
-	if not ImgExt[ext] then return false, "Only png / jpg / jpeg / webm / mp4" end
+	if not ImgExt[ext] then return false, "Only png / jpg / jpeg" end
 	if name == "" then name = base or file end
 	name = Trim((name:gsub("[\\/:*?\"<>|]", "_")))
 	if name == "" or name:lower() == "none" then name = "image" end
@@ -1548,11 +1534,9 @@ function veltrolib:MakeWindow(Configs)
 	_MainGradient = Make("Gradient", MainFrame, {Rotation = 45})
 	do
 		local sel = veltrolib.Save.SelectedImage
-		if sel ~= "" and veltrolib:ResolveImage(sel) then
-			veltrolib:SelectImage(sel)
-		else
-			veltrolib:SetBackgroundImage(veltrolib.Save.MainImage)
-		end
+		local id = sel ~= "" and veltrolib:ResolveImage(sel)
+		if id then MainFrame.Image = id veltrolib.Save.MainImage = id end
+		_MainGradient.Enabled = MainFrame.Image == ""
 		MainFrame.ImageTransparency = 1 - veltrolib.Save.ImageVisibility
 	end
 	MakeDrag(MainFrame)
@@ -1922,8 +1906,9 @@ function veltrolib:MakeWindow(Configs)
 				MainIn.FocusLost:Connect(function()
 					local id = Trim(MainIn.Text)
 					if id == "" then return end
+					id = veltrolib:GetIcon(id)
+					Pv.Image, Pv.Visible = id, true
 					veltrolib:SetBackgroundImage(id)
-					Pv.Image, Pv.Visible = _MainFrame.Image, true
 				end)
 			end
 		}
