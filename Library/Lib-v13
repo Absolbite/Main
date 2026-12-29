@@ -2313,79 +2313,75 @@ function veltrolib:MakeWindow(Configs)
 			}), "ElementBG")
 			Make("Corner", Outer, UD(0, 3))
 			AddFlash(Outer)
-			local Inner = Create("Frame", Outer, {Size = UD2(1, -20, 0, 0), Position = UD2(0, 10, 0, 7), BackgroundTransparency = 1, Name = "InnerLayout"})
+			local Inner = Create("Frame", Outer, {Size = UD2(1, -20, 0, 0), AutomaticSize = "Y", Position = UD2(0, 10, 0, 7), BackgroundTransparency = 1, Name = "InnerLayout"})
 			Create("UIListLayout", Inner, {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UD(0, 3)})
 
-			local function NewLabel(text, size, order, name)
-				return InsertTheme(Create("TextLabel", Inner, {
-					Size = UD2(1, 0, 0, 10), BackgroundTransparency = 1, Font = Font.GothamMedium, TextColor3 = Theme["Color Text"], TextSize = size,
-					TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, RichText = NeedsRichText(text), Text = text, LayoutOrder = order, Name = name
-				}), "Text")
-			end
-			local TitleL = NewLabel(PName, 10, 0, "Title")
-			local Lines = {}
-			for idx, t in texts do Lines[idx] = NewLabel(t, 9.5, idx, "Line" .. idx) end
-
-			local function Has(v)
-				v = tostring(v)
-				if NeedsRichText(v) then v = (v:gsub("<[^>]*>", "")) end
-				return v:find("%S") ~= nil
-			end
-			local function Resize()
-				local w = Outer.AbsoluteSize.X / UIScale - 20
-				if w <= 0 then w = 280 end
-				local total = -3
-				local function Add(l)
-					local plain = l.Text:gsub("<br%s*/?>", "\n"):gsub("<[^<>]->", "")
-					local h = math.ceil(TextService:GetTextSize(plain, l.TextSize, l.Font, Vector2.new(w, math.huge)).Y)
-					l.Size = UD2(1, 0, 0, h)
-					total += h + 3
+			local Rows, Colors, Title = {}, {[0] = C.TitleColor}, PName
+			for idx in texts do Colors[idx] = C["Color" .. idx] end
+			local function Count(str, pattern) return select(2, str:gsub(pattern, "")) end
+			local function Split(v)
+				v = v:gsub("<br%s*/?>", "\n")
+				local parts = v:split("\n")
+				for _, part in parts do
+					if Count(part, "<%a") ~= Count(part, "</") then return {v} end
 				end
-				Add(TitleL)
-				for _, l in Lines do if l.Visible then Add(l) end end
-				Inner.Size = UD2(1, -20, 0, total)
-				Outer.Size = UD2(1, 0, 0, math.max(25, total + 14))
+				return parts
 			end
-			local function SetText(lbl, v)
-				v = GetStr(v)
-				lbl.RichText, lbl.Text = NeedsRichText(v), v
-				if lbl ~= TitleL then lbl.Visible = Has(v) end
-				if lbl == TitleL then Resize() end
+			local function Render()
+				local k = 0
+				local function Put(v, size, c)
+					for _, part in Split(v) do
+						if part:gsub("<[^<>]*>", ""):find("%S") then
+							k += 1
+							local l = Rows[k]
+							if not l then
+								l = InsertTheme(Create("TextLabel", Inner, {
+									Size = UD2(1, 0, 0, 0), AutomaticSize = "Y", BackgroundTransparency = 1, Font = Font.GothamMedium, TextColor3 = Theme["Color Text"],
+									TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, LayoutOrder = k, Name = "Line"
+								}), "Text")
+								Rows[k] = l
+							end
+							local ok = typeof(c) == "Color3"
+							Themed[l] = (not ok) and "Text" or nil
+							l.TextColor3, l.TextSize, l.RichText, l.Text, l.Visible = ok and c or Theme["Color Text"], size, NeedsRichText(part), part, true
+						end
+					end
+				end
+				Put(Title, 10, Colors[0])
+				for idx, t in texts do Put(t, 9.5, Colors[idx]) end
+				for n = k + 1, #Rows do Rows[n].Visible = false end
 			end
-			local function SetColor(lbl, c)
-				local ok = typeof(c) == "Color3"
-				Themed[lbl] = (not ok) and "Text" or nil
-				lbl.TextColor3 = ok and c or Theme["Color Text"]
+			local function Fit() Outer.Size = UD2(1, 0, 0, math.max(25, Inner.AbsoluteSize.Y / UIScale + 14)) end
+			Inner:GetPropertyChangedSignal("AbsoluteSize"):Connect(Fit)
+			Render()
+			Fit()
+
+			function Paragraph:SetTitle(v, c)
+				Title = GetStr(v)
+				if c ~= nil then Colors[0] = c end
+				Render()
 			end
-			for _, l in Lines do l.Visible = Has(l.Text) end
-			Resize()
-			Outer:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
-			SetColor(TitleL, C.TitleColor)
-			for idx, l in Lines do SetColor(l, C["Color" .. idx]) end
-			function Paragraph:SetTitle(v, c) SetText(TitleL, v) if c ~= nil then SetColor(TitleL, c) end end
-			function Paragraph:SetTitleColor(c) SetColor(TitleL, c) end
+			function Paragraph:SetTitleColor(c) Colors[0] = c Render() end
 			function Paragraph:SetLine(idx, v, c)
-				local l = Lines[idx]
-				if not l then return end
-				SetText(l, v)
-				if c ~= nil then SetColor(l, c) end
-				Resize()
+				if not texts[idx] then return end
+				texts[idx] = GetStr(v)
+				if c ~= nil then Colors[idx] = c end
+				Render()
 			end
-			function Paragraph:SetLineColor(idx, c) if Lines[idx] then SetColor(Lines[idx], c) end end
+			function Paragraph:SetLineColor(idx, c) Colors[idx] = c Render() end
 			function Paragraph:Set(V1, V2)
 				local Cf = type(V1) == "table" and V1 or {Title = V1, Text1 = type(V2) == "string" and V2 or nil}
-				if Cf.Title or Cf[1] then self:SetTitle(Cf.Title or Cf[1]) end
-				if Cf.TitleColor then SetColor(TitleL, Cf.TitleColor) end
+				local head = Cf.Title or Cf[1]
+				if head then Title = GetStr(head) end
+				if Cf.TitleColor then Colors[0] = Cf.TitleColor end
 				local n = 1
 				while Cf["Text" .. n] do
-					local lbl = Lines[n] or NewLabel("", 9.5, n, "Line" .. n)
-					Lines[n] = lbl
-					SetText(lbl, Cf["Text" .. n])
-					if Cf["Color" .. n] then SetColor(lbl, Cf["Color" .. n]) end
+					texts[n] = GetStr(Cf["Text" .. n])
+					if Cf["Color" .. n] then Colors[n] = Cf["Color" .. n] end
 					n += 1
 				end
-				for j = n, #Lines do Lines[j].Visible = false end
-				Resize()
+				for m = n, #texts do texts[m] = "" end
+				Render()
 			end
 			function Paragraph:Visible(b) Funcs.ToggleVisible(Outer, b) end
 			function Paragraph:Destroy() Outer:Destroy() end
