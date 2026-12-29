@@ -2330,7 +2330,7 @@ function veltrolib:MakeWindow(Configs)
 			local function Render()
 				local k = 0
 				local function Put(v, size, c)
-					for _, part in Split(v) do
+					for _, part in Split(tostring(v)) do
 						if part:gsub("<[^<>]*>", ""):find("%S") then
 							k += 1
 							local l = Rows[k]
