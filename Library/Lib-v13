@@ -1300,6 +1300,23 @@ local function AddFlash(Frame)
 	return function() F.BackgroundTransparency = FlashT CreateTween({F, "BackgroundTransparency", 1, 0.2}) end
 end
 
+local LogoFiles, LogoAssets, LogoCount = {}, {}, 0
+local function FetchLogo(url)
+	if not CanFS or not GetAsset then return end
+	EnsureFolders()
+	local path = LogoFiles[url]
+	if not path then
+		LogoCount += 1
+		local ext = url:gsub("[?#].*$", ""):match("%.(%w+)$") or "png"
+		path = CacheDir .. "/Community-Logo" .. (LogoCount > 1 and "-" .. LogoCount or "") .. "." .. ext
+		LogoFiles[url] = path
+	end
+	local body = HttpFetch(url)
+	if body then pcall(FS.writefile, path, body) end
+	local ok, asset = pcall(function() return FS.isfile(path) and GetAsset(path) end)
+	if ok and asset then LogoAssets[url] = asset return asset end
+end
+
 function veltrolib:ApplyImage(obj, prop, source)
 	source = Trim(source)
 	if source == "" then return end
@@ -1307,14 +1324,13 @@ function veltrolib:ApplyImage(obj, prop, source)
 		obj[prop] = veltrolib:GetIcon(source)
 		return
 	end
-	local cached = ImageAssetCache[source]
-	if cached then
-		obj[prop] = cached
+	if LogoAssets[source] then
+		obj[prop] = LogoAssets[source]
 		return
 	end
 	task.spawn(function()
-		local id = veltrolib.FetchHttpImage(source)
-		if id ~= source and obj.Parent then obj[prop] = id end
+		local id = FetchLogo(source)
+		if id and obj.Parent then obj[prop] = id end
 	end)
 end
 
