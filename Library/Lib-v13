@@ -1015,7 +1015,6 @@ local function EnsureFolders()
 		if not FS.isfolder(f) then pcall(FS.makefolder, f) end
 	end
 end
-local UsedCache = {}
 local function CachePath(url)
 	local h = 0
 	for i = 1, #url do h = (h * 31 + url:byte(i)) % 4294967296 end
@@ -1023,11 +1022,9 @@ local function CachePath(url)
 	return CacheDir .. "/" .. url:gsub("[^%w%-_]", "_"):sub(-40) .. "_" .. h .. "." .. ext
 end
 if CanFS and FS.listfiles and FS.delfile then
-	task.delay(10, pcall, function()
-		for _, f in FS.listfiles(CacheDir) do
-			local path = CacheDir .. "/" .. tostring(f):match("[^/\\]+$")
-			if not UsedCache[path] then pcall(FS.delfile, path) end
-		end
+	pcall(function()
+		EnsureFolders()
+		for _, f in FS.listfiles(CacheDir) do pcall(FS.delfile, CacheDir .. "/" .. tostring(f):match("[^/\\]+$")) end
 	end)
 end
 local function SaveJson(save)
@@ -1041,14 +1038,9 @@ function veltrolib.FetchHttpImage(url)
 	if ImageAssetCache[url] then return ImageAssetCache[url] end
 	if not CanFS or not GetAsset then return url end
 	EnsureFolders()
+	local body = HttpFetch(url)
 	local path = CachePath(url)
-	UsedCache[path] = true
-	if not FS.isfile(path) then
-		local body = HttpFetch(url)
-		if not body then return url end
-		pcall(FS.writefile, path, body)
-	end
-	if FS.isfile(path) then
+	if body and pcall(FS.writefile, path, body) then
 		local ok, asset = pcall(GetAsset, path)
 		if ok then ImageAssetCache[url] = asset return asset end
 	end
