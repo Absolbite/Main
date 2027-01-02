@@ -35,5 +35,6 @@ return {
     "FESTIVEGAINS",
     "CHRISTMASUPDATE",
     "MERRYCHRISTMAS",
-    "AURORA"
+    "AURORA",
+    "CHRONOS"
 }
